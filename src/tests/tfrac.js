@@ -121,11 +121,12 @@ const shown=await p.evaluate(()=>{const [a,d]=SS.q.parts[0].answer.split('/').ma
 ok(/גם את המכנים/.test(shown),'adding the denominators gets its own explanation: '+shown.replace(/\s+/g,' ').slice(0,60));
 
 // 9. lessons: every slide asks the child to do something, and it can be done
-const click=async(a,i)=>p.click(`#ltry [data-a="${a}"][data-i="${i}"]`);
+const centre=async sel=>{const l=p.locator(sel);await l.evaluate(e=>e.scrollIntoView({block:'center'}));return l};
+const click=async(a,i)=>(await centre(`#ltry [data-a="${a}"][data-i="${i}"]`)).click();
 const solve=async()=>{const pt=await p.evaluate(()=>SS.q.parts[0]);
   if(pt.kind=='choice'){await p.click(`#ltry .opt[data-v="${pt.answer.replace(/"/g,'\\"')}"]`);return}
   const d=pt.d;
-  if(pt.mode=='cells')for(let i=0;i<d.count;i++)await p.locator(`#ltry [data-a="cell"][data-i="${i}"]`).click({force:true});
+  if(pt.mode=='cells')for(let i=0;i<d.count;i++)await (await centre(`#ltry [data-a="cell"][data-i="${i}"]`)).click({force:true});
   if(pt.mode=='match')for(let i=0;i<d.L.length;i++){await click('L',i);await click('R',i)}
   if(pt.mode=='order')for(let i=0;i<d.items.length;i++)await click('pick',i);
   if(pt.mode=='tap')for(let i=0;i<d.ok.length;i++)if(d.ok[i])await click('tok',i);
@@ -136,7 +137,7 @@ for(const t of topics){await p.evaluate(t=>lesson(t),t);const n=await p.evaluate
   for(let i=0;i<n;i++){await p.waitForTimeout(150);slides++;
     if(!(await p.locator('#ln').isDisabled()))problems.push(t+' '+i+': next is open before doing the task');
     try{await solve()}catch(e){problems.push(t+' '+i+': '+e.message.split('\n')[0]);break}
-    await p.waitForTimeout(150);if(await p.locator('#ln').isDisabled()){problems.push(t+' '+i+': solved but next stays closed');break}
+    await p.waitForTimeout(150);if(await p.locator('#ln').isDisabled()){problems.push(t+' '+i+': solved but next stays closed '+await p.evaluate(()=>JSON.stringify({on:SS&&SS.bd&&SS.bd.on,coach:(document.querySelector('#coachZone')||{}).innerText})));break}
     await p.click('#ln')}}
 ok(problems.length==0&&slides==17,'all '+slides+' lesson tasks can be done '+problems.join(' | '));
 // stuck child: two wrong tries show the answer and let him go on
