@@ -27,6 +27,7 @@ const pkGap=(n,d)=>{const box=x=>x=='?'?'<i class="qbox">?</i>':x,word=x=>x=='?'
 function pkHtml(s,V){if(s==null||s==='')return '';let h=pkEsc(pkSub(s,V||{}));
   h=h.replace(/&lt;f&gt;\s*(\d+|\?)\s*\/\s*(\d+|\?)\s*&lt;\/f&gt;/g,(_,n,d)=>n=='?'||d=='?'?pkGap(n,d):F(+n,+d))
      .replace(/&lt;mx&gt;\s*(\d+)\s+(\d+|\?)\s*\/\s*(\d+)\s*&lt;\/mx&gt;/g,(_,w,n,d)=>n=='?'?`<span class="mx" data-say="${w} שלמים ועוד כמה חלקי ${d}"><span>${w}</span>${pkGap(n,d)}</span>`:MX(+w,+n,+d))
+     .replace(/&lt;hear&gt;([\s\S]*?)&lt;\/hear&gt;/g,(_,x)=>`<span class="hear" role="button" aria-label="לשמוע את המילה" data-say="${x}">🔊</span>`)
      .replace(/&lt;en&gt;([\s\S]*?)&lt;\/en&gt;/g,(_,x)=>`<span class="eng" dir="ltr" lang="en">${x}</span>`)
      .replace(/&lt;m&gt;([\s\S]*?)&lt;\/m&gt;/g,(_,x)=>M(x))
      .replace(/\*\*([\s\S]+?)\*\*/g,'<b>$1</b>').replace(/_{3,}/g,'<span class="eng" data-say="מה">___</span>').replace(/\n/g,'<br>');
@@ -42,6 +43,7 @@ function pkMistake(it,V){const list=Object.entries(it.mistakes||{});if(!list.len
     if(['number','numline','cells'].includes(it.type))return k!==''&&Number(k)===Number(v);
     return k.toLowerCase()===String(v).toLowerCase()};
   return v=>{for(const [k,m] of list)if(hit(k,v))return pkHtml(m,V);
+    if(it.type=='fraction'&&it.form=='exact'&&Math.abs(keyVal(v)-keyVal(pkSub(it.answer,V)))<1e-9)return pkHtml('הערך שווה, אבל כאן צריך את המונה והמכנה **בדיוק** כמו שביקשו.',V);
     if(it.type=='fraction'&&it.form&&Math.abs(keyVal(v)-keyVal(pkSub(it.answer,V)))<1e-9)return pkHtml(it.form=='mixed'?'הערך **נכון**! עכשיו כתבו אותו כמספר מעורב: שלמים, ולידם שבר קטן מ-1.':'הערך **נכון**! כאן כותבים הכל כשבר אחד, בלי שלמים.',V);
     return null}}
 /* one item → one engine part */
@@ -60,16 +62,21 @@ function pkPart(it,V,o={}){
     return p}
   /* form: "mixed" = a mixed number is required, "improper" = a fraction with no wholes is required; otherwise any equal value counts */
   if(it.type=='fraction'){const a=pkSub(it.answer,V),p=fracPart(prompt,a,{...base,mixed:/ /.test(a),proper:it.form=='mixed',improper:it.form=='improper'});
+    if(it.form=='exact')p.accept=v=>pkFracKey(v)===pkFracKey(a);
     if(it.accept){const lo=keyVal(pkSub(it.accept.min,V)),hi=keyVal(pkSub(it.accept.max,V));p.accept=v=>{const d=+String(v).split('/')[1],x=keyVal(v);return d>0&&x>lo+1e-9&&x<hi-1e-9}}
     return p}
   if(BOARD_TYPES.includes(it.type))return boardPart(it,V,base,prompt);
   if(it.type=='spell')return spellPart(prompt,pkSub(it.answer,V),{...base,extraLetters:o.ez?1:2});
   throw new Error('unknown item type '+it.type)}
+/* items with a "key" (a word, a rule) are remembered when missed and come back in any practice that has the same key */
+const pkWeak=()=>{if(typeof ST=='undefined')return {};const w=ST.weak||(ST.weak={});return w[SUBJECT]||(w[SUBJECT]={})};
+function pkWeakMark(key,first){if(!key)return;const w=pkWeak();if(!first)w[key]=Math.min(3,(w[key]||0)+1);else if(w[key]&&--w[key]<=0)delete w[key]}
+function pkChoose(pool){const list=PK.pack.pools[pool]||[],w=pkWeak(),weak=list.filter(x=>x.key&&w[x.key]);return weak.length&&Math.random()<.5?pick(weak):pkItem(pool)}
 function pkQuestion(skill,p={}){
-  const sk=PK.skills[skill],it=p.item||(p.ix!=null?(PK.pack.pools[sk.pool]||[])[p.ix]:pkItem(sk.pool,p.id));const V=pkVars(it.vars);
+  const sk=PK.skills[skill],it=p.item||(p.ix!=null?(PK.pack.pools[sk.pool]||[])[p.ix]:p.id!=null?pkItem(sk.pool,p.id):pkChoose(sk.pool));const V=pkVars(it.vars);
   const parts=it.type=='multi'?it.parts.map(x=>pkPart(x,V,p)):[pkPart(it,V,p)];
   const q={topic:sk.topic,text:pkHtml(p.paper&&it.paperText?it.paperText:(it.text||sk.text||''),V),visual:(it.visual?`<div class="${it.box?'pkbox':'bigmath'} ${it.big?'bigword':''}">${pkHtml(it.visual,V)}${it.sub&&!p.paper?`<span class="tr">${pkHtml(it.sub,V)}</span>`:''}</div>`:'')+(it.fig?bdFig(it.fig,V):''),
-    parts,paper:(it.paper||(it.line?[it.line]:[])).map(x=>pkHtml(x,V)),rec:String(it.id||pkSub(it.visual||it.text,V)).replace(/<[^>]+>/g,'').slice(0,40),srsGen:'pk_'+skill};
+    parts,paper:(it.paper||(it.line?[it.line]:[])).map(x=>pkHtml(x,V)),rec:String(it.id||pkSub(it.visual||it.text,V)).replace(/<[^>]+>/g,'').slice(0,40),srsGen:'pk_'+skill,weakKey:it.key||null};
   /* "my way" notebook: a multi-step item with a written solution but no per-step lines records that solution */
   if(it.type=='multi'&&q.paper.length&&!it.parts.some(x=>x.line))q.parts[q.parts.length-1].line=q.paper.join('<br>');
   if(it.type=='multi'&&!it.guided)q.parts.forEach(x=>x.exam=true);

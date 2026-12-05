@@ -19,6 +19,8 @@ const math=await p.evaluate(()=>{const bad=[];let checked=0;
     if(!it.visual)continue;
     for(let k=0;k<300;k++){const V=pkVars(it.vars);let vis=pkSub(it.visual,V);
       const first=it.type=='multi'?it.parts[0]:it,last=it.type=='multi'?it.parts[it.parts.length-1]:it;
+      if(first.answer=='yes'||first.answer=='no'){const m=fr(vis.replace(/<\/?m>/g,'')).match(/^(.*?)\s([<>=])\s(.*)$/),l=num(m[1]),r=num(m[3]);checked++;
+        const holds=m[2]=='='?Math.abs(l-r)<1e-9:m[2]=='<'?l<r-1e-9:l>r+1e-9;if(holds!=(first.answer=='yes'))bad.push(it.id+': '+vis+' marked '+first.answer);continue}
       if(vis.includes('___')){const [l,r]=vis.replace(/<\/?m>/g,'').split('___').map(x=>num(fr(x)));const want=Math.abs(l-r)<1e-9?'eq':l<r?'lt':'gt';checked++;
         if(want!=sign(pkSub(first.answer,V)))bad.push(it.id+': '+vis+' expected '+want);continue}
       const A=last.answer!=null?pkSub(last.answer,V):String(last.accept.example);
@@ -58,6 +60,18 @@ const more=await p.evaluate(()=>{const bad=[];let n=0;const P=PK.pack.pools,val=
     const t=item('tk1'),W=pkVars(t.vars);if(!((W.q+1)/(4*W.q)>1/4))bad.push('tk1')}
   return {n,bad:[...new Set(bad)].slice(0,10)}});
 ok(more.bad.length==0,'collection-style items recomputed ('+more.n+') '+more.bad.join(' | '));
+
+// 2c. the school practice sheet types: who am I, how many in a whole, odd picture, picture to mixed number
+const sheet=await p.evaluate(()=>{const bad=[];const P=PK.pack.pools,val=o=>(o.bar||o.pie).on/(o.bar||o.pie).parts;
+  for(const it of P.oddfig){const v=it.options.map(o=>val(o.fig)),odd=it.options.filter((o,i)=>v.filter(x=>Math.abs(x-v[i])<1e-9).length==1);if(odd.length!=1||odd[0].v!=it.answer)bad.push(it.id+': odd picture '+odd.map(o=>o.v))}
+  for(let k=0;k<200;k++){
+    const wa=P.whoami[2],V=pkVars(wa.vars),pt=pkPart(wa,V);if(pkSub(wa.answer,V)!==V.n+'/'+2*V.n)bad.push('wa3');
+    if(!pt.accept('0 '+V.n+'/'+2*V.n)||pt.accept('0 1/2')&&V.n!=1)bad.push('who am I: an equal but different fraction accepted for '+V.n);
+    for(const it of P.figmixed){const W=pkVars(it.vars),on=+pkSub(it.fig.pie.on,W),parts=+pkSub(it.fig.pie.parts,W),wholes=+pkSub(it.fig.pie.wholes,W);
+      if(keyVal(pkSub(it.parts[0].answer,W))!==on/parts||Math.abs(keyVal(pkSub(it.parts[1].answer,W))-on/parts)>1e-9||on>parts*wholes)bad.push(it.id+': picture '+on+'/'+parts)}
+    const w5=P.wholes[4],U=pkVars(w5.vars);if(pkCalc(pkSub(w5.answer,U).replace(/^=/,''),U)!=5*U.w)bad.push('wh5')}
+  return [...new Set(bad)].slice(0,8)});
+ok(sheet.length==0,'practice-sheet question types are right '+sheet.join(' | '));
 
 // 3. every question of every skill renders clean text, and the expected answer can be typed and is accepted
 const typed=await p.evaluate(()=>{const bad=[];let parts=0;

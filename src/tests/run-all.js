@@ -1,4 +1,4 @@
-// npm test: run every test script from src/ against the built pages in deploy/; fail if any one fails.
+// npm test: run every test script from src/ against the built pages in deploy/; fail if any one fails. Silent.
 const {spawnSync}=require('child_process');const fs=require('fs');const path=require('path');
 const SRC=path.join(__dirname,'..');
 const TESTS=[
@@ -13,13 +13,14 @@ const TESTS=[
   ['tread.js','Reading options for accessibility'],
   ['tpwa.js','Install, offline, progress trend'],
   ['tfrac.js','Fractions test-prep unit: maths, number line, answer forms, countdown'],
+  ['tfriends.js','English unit Friends: vocabulary, grammar, reading, lessons, mock tests'],
 ];
 if(!['index.min.html','english.min.html'].every(f=>fs.existsSync(path.join(SRC,'deploy',f)))){
   console.log('✗ deploy/ is missing – run `npm run build` first');process.exit(1)}
 const rows=[];
 for(const [file,what] of TESTS){
   console.log(`\n===== ${file} – ${what}`);const t0=Date.now();
-  const r=spawnSync(process.execPath,[path.join(__dirname,file)],{cwd:SRC,stdio:'inherit',timeout:180000});
+  const r=spawnSync(process.execPath,['-r',path.join(__dirname,'quiet.js'),path.join(__dirname,file)],{cwd:SRC,stdio:'inherit',timeout:180000});
   const ok=r.status===0;rows.push([file,ok,r.error?'timeout/error':`exit ${r.status}`,((Date.now()-t0)/1000).toFixed(1)+'s']);
 }
 console.log('\n===== summary');

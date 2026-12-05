@@ -21,7 +21,7 @@ function boardPart(it,V,base,prompt){
     const items=it.items.map(x=>({h:T(x.t),b:typeof x.bin=='number'?x.bin:it.bins.findIndex(b=>String(pkSub(b,V))==String(pkSub(x.bin,V)))}));
     d={bins,items,disp:bdMixed(items.length)};answer=items.map(x=>x.b).join(',')}
   else if(mode=='match'){d={L:it.pairs.map(x=>T(x.l)),R:it.pairs.map(x=>T(x.r)),disp:bdMixed(it.pairs.length)};answer=it.pairs.map((_,i)=>i).join(',')}
-  else if(mode=='order'){d={items:it.items.map(T),disp:bdMixed(it.items.length)};answer=it.items.map((_,i)=>i).join(',')}
+  else if(mode=='order'){d={items:it.items.map(T),disp:bdMixed(it.items.length),ltr:!!it.ltr};answer=it.items.map((_,i)=>i).join(',')}
   else if(mode=='tap'){const tk=it.tokens.map(x=>typeof x=='string'?{t:x}:x);d={tokens:tk.map(x=>T(x.t)),ok:tk.map(x=>!!x.ok),ltr:!/[֐-׿]/.test(tk.map(x=>x.t).join(''))};answer=tk.map((x,i)=>x.ok?i:-1).filter(i=>i>=0).join(',')}
   else if(mode=='numline'){const N=k=>+pkSub(it[k],V);d={from:N('from'),to:N('to'),den:N('den'),at:N('at'),hide:!!it.hide,marks:bdMarks(it.marks,V)};answer=String(d.at)}
   else{const parts=+pkSub(it.parts,V),wholes=+pkSub(it.wholes??1,V),count=+pkSub(it.count,V);d={shape:it.shape||'pie',parts,wholes,count,icon:it.icon||'⭐'};answer=String(count)}
@@ -88,7 +88,7 @@ function boardRight(pt){const st=SS.bd,d=pt.d;if(!st)return;st.done=true;st.flag
 function boardAns(pt){const d=pt.d;
   if(pt.mode=='sort')return d.bins.map((b,bi)=>`<b>${b}</b>: ${d.items.filter(x=>x.b==bi).map(x=>x.h).join(', ')}`).join('<br>');
   if(pt.mode=='match')return d.L.map((l,i)=>`${l} ↔ ${d.R[i]}`).join('<br>');
-  if(pt.mode=='order')return d.items.join(' ← ');
+  if(pt.mode=='order')return d.ltr?`<span class="eng" dir="ltr">${d.items.join(' ')}</span>`:d.items.join(' ← ');
   if(pt.mode=='tap')return d.tokens.filter((_,i)=>d.ok[i]).join(', ');
   if(pt.mode=='numline')return bdValue(d.at,d.den);
   return `${d.count} מתוך ${d.parts*d.wholes} ${d.shape=='set'?'':'חלקים'}`}
@@ -149,7 +149,7 @@ function boardRender(prev){const pt=SS.q.parts[SS.part],z=view.querySelector('#b
     h=`<div class="bd-cols"><div class="bd-col">${d.L.map((x,i)=>chip('L',i,x,st.selL==i?'sel':'',st.pair[i]>=0?i:-1)).join('')}</div>
       <div class="bd-col">${d.disp.map(j=>chip('R',j,d.R[j],st.selR==j?'sel':'',used(j)>=0?used(j):-1)).join('')}</div></div>`}
   if(pt.mode=='order')
-    h=`<div class="bd-row">${d.items.map((_,k)=>st.seq[k]!=null?chip('slot',k,d.items[st.seq[k]],'bd-slot'):`<span class="opt txt bd-chip bd-slot bd-empty">${k+1}</span>`).join('')}</div>
+    h=`<div class="bd-row"${d.ltr?' dir="ltr"':''}>${d.items.map((_,k)=>st.seq[k]!=null?chip('slot',k,d.items[st.seq[k]],'bd-slot'):`<span class="opt txt bd-chip bd-slot bd-empty">${k+1}</span>`).join('')}</div>
       <div class="bd-tray">${d.disp.filter(i=>!st.seq.includes(i)).map(i=>chip('pick',i,d.items[i])).join('')}</div>`;
   if(pt.mode=='tap')
     h=`<div class="bd-row bd-text" dir="${d.ltr?'ltr':'rtl'}">${d.tokens.map((t,i)=>`<button class="bd-tok ${st.on[i]?'on':''} ${f[i]||''}" data-a="tok" data-i="${i}" aria-pressed="${!!st.on[i]}"${lock}>${t}</button>`).join(' ')}</div>`;

@@ -4,7 +4,7 @@ const {chromium}=require('playwright');const path=require('path');const fs=requi
 const ROOT=path.join(__dirname,'..','..');
 let fails=0;const ok=(c,m)=>{console.log(c?'PASS':'FAIL',m);if(!c)fails++};
 // static files
-for(const d of ['math','english','fractions']){
+for(const d of ['math','english','fractions','friends']){
   let m;try{m=JSON.parse(fs.readFileSync(path.join(ROOT,d,'manifest.webmanifest'),'utf8'))}catch(e){m=null}
   ok(m&&m.start_url&&m.display=='standalone'&&m.lang=='he','manifest ok: '+d);
   ok(m&&m.icons.every(i=>fs.existsSync(path.join(ROOT,d,i.src))),'manifest icons exist: '+d);

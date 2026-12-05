@@ -150,12 +150,15 @@ html[data-look="teen"]{--bd-sandd:#c9bb98;--bd-off:#eef0f8;--bd-cut:#fff;--bd-on
 .bd-tok.right{background:var(--good-bg);border-color:var(--good)}.bd-tok.wrong{background:var(--bad-bg);border-color:var(--bad);animation:bdshake .4s}.bd-tok.miss{border:3px dashed var(--good)}
 .bd-shape{width:150px;max-width:42vw;height:auto;overflow:visible;filter:drop-shadow(0 5px 0 rgba(27,42,74,.14))}
 .bd-shape.bd-bar{width:340px;max-width:100%}
+.hear{display:inline-grid;place-items:center;width:108px;height:108px;border-radius:50%;border:4px solid var(--ink);background:var(--sun,#ffd84d);font-size:52px;line-height:1;cursor:pointer;direction:ltr}
+.hear.now{outline:5px solid var(--accent)}
 .bd-set{display:grid;grid-template-columns:repeat(5,minmax(0,52px));gap:8px;justify-content:center;direction:ltr}
 .bd-obj{font-size:28px;line-height:1;aspect-ratio:1;display:grid;place-items:center;border-radius:14px;border:3px solid var(--line);background:var(--card);padding:0;filter:grayscale(1);opacity:.6}
 button.bd-obj{cursor:pointer}.bd-obj.on{filter:none;opacity:1;border-color:var(--accent);background:var(--hl);transform:scale(1.04)}
 .bd-shapes.bad .bd-obj.on{border-color:var(--bad);background:var(--bad-bg)}
 .qbox{display:inline-grid;place-items:center;min-width:1.15em;min-height:1.15em;border:2px dashed var(--accent);border-radius:6px;font-style:normal;color:var(--accent);margin:1px}
 .opt .bd-fig{margin-top:4px;pointer-events:none}
+.opt .bd-fig .bd-shape{width:92px}.opt .bd-fig .bd-shape.bd-bar{width:220px;max-width:100%}
 .bd-cell{cursor:pointer;transform-box:fill-box;transform-origin:center;transition:transform .18s}
 .bd-cell .base{fill:var(--bd-off);stroke:var(--bd-cut);stroke-width:3.5;stroke-linejoin:round}
 .bd-cell.on .base{fill:var(--bd-on)}
@@ -2267,6 +2270,7 @@ function ansHtml(pt){
 function finishQ(firstTry,given){
   const q=SS.q,exam=SS.mode=='exam';const s=tstat(q.topic);s.n++;if(firstTry){s.first++;s.ok++}else if(!SS.explained)s.ok++;
   SS.results.push(firstTry);
+  if(q.weakKey&&SS.mode!='review')pkWeakMark(q.weakKey,firstTry);
   if(SS.mode=='sheet')(SS.sheetFirst=SS.sheetFirst||[])[SS.idx]=firstTry;
   {ST.srs=ST.srs||{};const sg=q.srsGen||q.gen,it=SS.items[SS.idx]||{};
     if(!firstTry&&TOPIC_OF[sg])ST.srs[sg]={due:addDays(1),step:0};
@@ -2408,6 +2412,8 @@ function buildReport(){
     `🎯 צריך חיזוק ב: ${weakL.length?weakL.join(', '):'אין כרגע נושא בולט'}`];
   const tr=trendLine();if(tr)L.push(tr);
   if(mt.length)L.push(`⚠️ טעויות שחוזרות: ${mt.join('; ')}`);
+  const ww=Object.entries((ST.weak||{})[SUBJECT]||{}).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([k])=>k);
+  if(ww.length)L.push(`🔤 לחזור על: ${ww.join(', ')}`);
   if(exLv)L.push(`🚀 ${exLv} סוגי שאלות כבר ברמת מבחן`);
   if(ex.length)L.push(`📝 ${ex.join(' · ')}`);
   const due=Object.keys(ST.srs||{}).filter(g=>TOPIC_OF[g]&&GNAME[g]);if(due.length)L.push(`🔁 בחזרה מרווחת: ${due.map(g=>GNAME[g]).slice(0,5).join(', ')}`);
@@ -2599,6 +2605,7 @@ const pkGap=(n,d)=>{const box=x=>x=='?'?'<i class="qbox">?</i>':x,word=x=>x=='?'
 function pkHtml(s,V){if(s==null||s==='')return '';let h=pkEsc(pkSub(s,V||{}));
   h=h.replace(/&lt;f&gt;\s*(\d+|\?)\s*\/\s*(\d+|\?)\s*&lt;\/f&gt;/g,(_,n,d)=>n=='?'||d=='?'?pkGap(n,d):F(+n,+d))
      .replace(/&lt;mx&gt;\s*(\d+)\s+(\d+|\?)\s*\/\s*(\d+)\s*&lt;\/mx&gt;/g,(_,w,n,d)=>n=='?'?`<span class="mx" data-say="${w} שלמים ועוד כמה חלקי ${d}"><span>${w}</span>${pkGap(n,d)}</span>`:MX(+w,+n,+d))
+     .replace(/&lt;hear&gt;([\s\S]*?)&lt;\/hear&gt;/g,(_,x)=>`<span class="hear" role="button" aria-label="לשמוע את המילה" data-say="${x}">🔊</span>`)
      .replace(/&lt;en&gt;([\s\S]*?)&lt;\/en&gt;/g,(_,x)=>`<span class="eng" dir="ltr" lang="en">${x}</span>`)
      .replace(/&lt;m&gt;([\s\S]*?)&lt;\/m&gt;/g,(_,x)=>M(x))
      .replace(/\*\*([\s\S]+?)\*\*/g,'<b>$1</b>').replace(/_{3,}/g,'<span class="eng" data-say="מה">___</span>').replace(/\n/g,'<br>');
@@ -2614,6 +2621,7 @@ function pkMistake(it,V){const list=Object.entries(it.mistakes||{});if(!list.len
     if(['number','numline','cells'].includes(it.type))return k!==''&&Number(k)===Number(v);
     return k.toLowerCase()===String(v).toLowerCase()};
   return v=>{for(const [k,m] of list)if(hit(k,v))return pkHtml(m,V);
+    if(it.type=='fraction'&&it.form=='exact'&&Math.abs(keyVal(v)-keyVal(pkSub(it.answer,V)))<1e-9)return pkHtml('הערך שווה, אבל כאן צריך את המונה והמכנה **בדיוק** כמו שביקשו.',V);
     if(it.type=='fraction'&&it.form&&Math.abs(keyVal(v)-keyVal(pkSub(it.answer,V)))<1e-9)return pkHtml(it.form=='mixed'?'הערך **נכון**! עכשיו כתבו אותו כמספר מעורב: שלמים, ולידם שבר קטן מ-1.':'הערך **נכון**! כאן כותבים הכל כשבר אחד, בלי שלמים.',V);
     return null}}
 /* one item → one engine part */
@@ -2632,16 +2640,21 @@ function pkPart(it,V,o={}){
     return p}
   /* form: "mixed" = a mixed number is required, "improper" = a fraction with no wholes is required; otherwise any equal value counts */
   if(it.type=='fraction'){const a=pkSub(it.answer,V),p=fracPart(prompt,a,{...base,mixed:/ /.test(a),proper:it.form=='mixed',improper:it.form=='improper'});
+    if(it.form=='exact')p.accept=v=>pkFracKey(v)===pkFracKey(a);
     if(it.accept){const lo=keyVal(pkSub(it.accept.min,V)),hi=keyVal(pkSub(it.accept.max,V));p.accept=v=>{const d=+String(v).split('/')[1],x=keyVal(v);return d>0&&x>lo+1e-9&&x<hi-1e-9}}
     return p}
   if(BOARD_TYPES.includes(it.type))return boardPart(it,V,base,prompt);
   if(it.type=='spell')return spellPart(prompt,pkSub(it.answer,V),{...base,extraLetters:o.ez?1:2});
   throw new Error('unknown item type '+it.type)}
+/* items with a "key" (a word, a rule) are remembered when missed and come back in any practice that has the same key */
+const pkWeak=()=>{if(typeof ST=='undefined')return {};const w=ST.weak||(ST.weak={});return w[SUBJECT]||(w[SUBJECT]={})};
+function pkWeakMark(key,first){if(!key)return;const w=pkWeak();if(!first)w[key]=Math.min(3,(w[key]||0)+1);else if(w[key]&&--w[key]<=0)delete w[key]}
+function pkChoose(pool){const list=PK.pack.pools[pool]||[],w=pkWeak(),weak=list.filter(x=>x.key&&w[x.key]);return weak.length&&Math.random()<.5?pick(weak):pkItem(pool)}
 function pkQuestion(skill,p={}){
-  const sk=PK.skills[skill],it=p.item||(p.ix!=null?(PK.pack.pools[sk.pool]||[])[p.ix]:pkItem(sk.pool,p.id));const V=pkVars(it.vars);
+  const sk=PK.skills[skill],it=p.item||(p.ix!=null?(PK.pack.pools[sk.pool]||[])[p.ix]:p.id!=null?pkItem(sk.pool,p.id):pkChoose(sk.pool));const V=pkVars(it.vars);
   const parts=it.type=='multi'?it.parts.map(x=>pkPart(x,V,p)):[pkPart(it,V,p)];
   const q={topic:sk.topic,text:pkHtml(p.paper&&it.paperText?it.paperText:(it.text||sk.text||''),V),visual:(it.visual?`<div class="${it.box?'pkbox':'bigmath'} ${it.big?'bigword':''}">${pkHtml(it.visual,V)}${it.sub&&!p.paper?`<span class="tr">${pkHtml(it.sub,V)}</span>`:''}</div>`:'')+(it.fig?bdFig(it.fig,V):''),
-    parts,paper:(it.paper||(it.line?[it.line]:[])).map(x=>pkHtml(x,V)),rec:String(it.id||pkSub(it.visual||it.text,V)).replace(/<[^>]+>/g,'').slice(0,40),srsGen:'pk_'+skill};
+    parts,paper:(it.paper||(it.line?[it.line]:[])).map(x=>pkHtml(x,V)),rec:String(it.id||pkSub(it.visual||it.text,V)).replace(/<[^>]+>/g,'').slice(0,40),srsGen:'pk_'+skill,weakKey:it.key||null};
   /* "my way" notebook: a multi-step item with a written solution but no per-step lines records that solution */
   if(it.type=='multi'&&q.paper.length&&!it.parts.some(x=>x.line))q.parts[q.parts.length-1].line=q.paper.join('<br>');
   if(it.type=='multi'&&!it.guided)q.parts.forEach(x=>x.exam=true);
@@ -2730,7 +2743,7 @@ function boardPart(it,V,base,prompt){
     const items=it.items.map(x=>({h:T(x.t),b:typeof x.bin=='number'?x.bin:it.bins.findIndex(b=>String(pkSub(b,V))==String(pkSub(x.bin,V)))}));
     d={bins,items,disp:bdMixed(items.length)};answer=items.map(x=>x.b).join(',')}
   else if(mode=='match'){d={L:it.pairs.map(x=>T(x.l)),R:it.pairs.map(x=>T(x.r)),disp:bdMixed(it.pairs.length)};answer=it.pairs.map((_,i)=>i).join(',')}
-  else if(mode=='order'){d={items:it.items.map(T),disp:bdMixed(it.items.length)};answer=it.items.map((_,i)=>i).join(',')}
+  else if(mode=='order'){d={items:it.items.map(T),disp:bdMixed(it.items.length),ltr:!!it.ltr};answer=it.items.map((_,i)=>i).join(',')}
   else if(mode=='tap'){const tk=it.tokens.map(x=>typeof x=='string'?{t:x}:x);d={tokens:tk.map(x=>T(x.t)),ok:tk.map(x=>!!x.ok),ltr:!/[֐-׿]/.test(tk.map(x=>x.t).join(''))};answer=tk.map((x,i)=>x.ok?i:-1).filter(i=>i>=0).join(',')}
   else if(mode=='numline'){const N=k=>+pkSub(it[k],V);d={from:N('from'),to:N('to'),den:N('den'),at:N('at'),hide:!!it.hide,marks:bdMarks(it.marks,V)};answer=String(d.at)}
   else{const parts=+pkSub(it.parts,V),wholes=+pkSub(it.wholes??1,V),count=+pkSub(it.count,V);d={shape:it.shape||'pie',parts,wholes,count,icon:it.icon||'⭐'};answer=String(count)}
@@ -2797,7 +2810,7 @@ function boardRight(pt){const st=SS.bd,d=pt.d;if(!st)return;st.done=true;st.flag
 function boardAns(pt){const d=pt.d;
   if(pt.mode=='sort')return d.bins.map((b,bi)=>`<b>${b}</b>: ${d.items.filter(x=>x.b==bi).map(x=>x.h).join(', ')}`).join('<br>');
   if(pt.mode=='match')return d.L.map((l,i)=>`${l} ↔ ${d.R[i]}`).join('<br>');
-  if(pt.mode=='order')return d.items.join(' ← ');
+  if(pt.mode=='order')return d.ltr?`<span class="eng" dir="ltr">${d.items.join(' ')}</span>`:d.items.join(' ← ');
   if(pt.mode=='tap')return d.tokens.filter((_,i)=>d.ok[i]).join(', ');
   if(pt.mode=='numline')return bdValue(d.at,d.den);
   return `${d.count} מתוך ${d.parts*d.wholes} ${d.shape=='set'?'':'חלקים'}`}
@@ -2858,7 +2871,7 @@ function boardRender(prev){const pt=SS.q.parts[SS.part],z=view.querySelector('#b
     h=`<div class="bd-cols"><div class="bd-col">${d.L.map((x,i)=>chip('L',i,x,st.selL==i?'sel':'',st.pair[i]>=0?i:-1)).join('')}</div>
       <div class="bd-col">${d.disp.map(j=>chip('R',j,d.R[j],st.selR==j?'sel':'',used(j)>=0?used(j):-1)).join('')}</div></div>`}
   if(pt.mode=='order')
-    h=`<div class="bd-row">${d.items.map((_,k)=>st.seq[k]!=null?chip('slot',k,d.items[st.seq[k]],'bd-slot'):`<span class="opt txt bd-chip bd-slot bd-empty">${k+1}</span>`).join('')}</div>
+    h=`<div class="bd-row"${d.ltr?' dir="ltr"':''}>${d.items.map((_,k)=>st.seq[k]!=null?chip('slot',k,d.items[st.seq[k]],'bd-slot'):`<span class="opt txt bd-chip bd-slot bd-empty">${k+1}</span>`).join('')}</div>
       <div class="bd-tray">${d.disp.filter(i=>!st.seq.includes(i)).map(i=>chip('pick',i,d.items[i])).join('')}</div>`;
   if(pt.mode=='tap')
     h=`<div class="bd-row bd-text" dir="${d.ltr?'ltr':'rtl'}">${d.tokens.map((t,i)=>`<button class="bd-tok ${st.on[i]?'on':''} ${f[i]||''}" data-a="tok" data-i="${i}" aria-pressed="${!!st.on[i]}"${lock}>${t}</button>`).join(' ')}</div>`;
