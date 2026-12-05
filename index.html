@@ -124,7 +124,7 @@ let sessF=null;try{sessF=JSON.parse(localStorage.getItem('mj-session-fractions')
 if(sessF&&sessF.idx<sessF.items.length)document.querySelector('a[href="fractions/"]').classList.add('now');
 /* speech: Hebrew voice if the browser has one */
 let voices=[];const lv=()=>{try{voices=speechSynthesis.getVoices().filter(v=>/^(he|iw)/i.test(v.lang))}catch(e){}};lv();try{speechSynthesis.onvoiceschanged=lv}catch(e){}
-function say(t){if(!voices.length)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='he-IL';u.voice=voices.find(v=>/online|natural/i.test(v.name))||voices[0];u.rate=(ST.settings&&ST.settings.rate)||.9;speechSynthesis.speak(u)}catch(e){}}
+function say(t){if(!voices.length)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='he-IL';u.voice=voices.find(v=>/online|natural/i.test(v.name))||voices[0];u.rate=(ST.settings&&ST.settings.rate)||.7;speechSynthesis.speak(u)}catch(e){}}
 document.getElementById('sayBtn').onclick=()=>say(document.getElementById('hello').textContent+' בוחרים מקצוע.');
 let ht=null;document.querySelectorAll('[data-say]').forEach(el=>{el.addEventListener('mouseenter',()=>{clearTimeout(ht);ht=setTimeout(()=>say(el.dataset.say),450)});el.addEventListener('mouseleave',()=>clearTimeout(ht))});
 </script>

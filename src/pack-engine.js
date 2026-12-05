@@ -21,24 +21,37 @@ function pkVars(spec){const V={};for(const [k,d] of Object.entries(spec||{})){
   return V}
 function pkSub(s,V){return String(s??'').replace(/\{=([^}]+)\}/g,(_,e)=>{try{return fmtNum(pkCalc(e,V))}catch(x){return '?'}}).replace(/\{(\w+)\}/g,(m,k)=>k in V?V[k]:m)}
 const fmtNum=n=>Number.isInteger(n)&&Math.abs(n)>=10000?fmt(n):String(n);
+/* a fraction with an empty box where the child has to complete it */
+const pkGap=(n,d)=>{const box=x=>x=='?'?'<i class="qbox">?</i>':x,word=x=>x=='?'?'כמה':x;return `<span class="fr" data-say="${word(n)} חלקי ${word(d)}"><span class="fn">${box(n)}</span><span class="fd">${box(d)}</span></span>`};
 /* markup → html (escaped first, so pack text can never inject html) */
 function pkHtml(s,V){if(s==null||s==='')return '';let h=pkEsc(pkSub(s,V||{}));
-  h=h.replace(/&lt;f&gt;\s*(\d+)\s*\/\s*(\d+)\s*&lt;\/f&gt;/g,(_,n,d)=>F(+n,+d))
-     .replace(/&lt;mx&gt;\s*(\d+)\s+(\d+)\s*\/\s*(\d+)\s*&lt;\/mx&gt;/g,(_,w,n,d)=>MX(+w,+n,+d))
+  h=h.replace(/&lt;f&gt;\s*(\d+|\?)\s*\/\s*(\d+|\?)\s*&lt;\/f&gt;/g,(_,n,d)=>n=='?'||d=='?'?pkGap(n,d):F(+n,+d))
+     .replace(/&lt;mx&gt;\s*(\d+)\s+(\d+|\?)\s*\/\s*(\d+)\s*&lt;\/mx&gt;/g,(_,w,n,d)=>n=='?'?`<span class="mx" data-say="${w} שלמים ועוד כמה חלקי ${d}"><span>${w}</span>${pkGap(n,d)}</span>`:MX(+w,+n,+d))
      .replace(/&lt;en&gt;([\s\S]*?)&lt;\/en&gt;/g,(_,x)=>`<span class="eng" dir="ltr" lang="en">${x}</span>`)
      .replace(/&lt;m&gt;([\s\S]*?)&lt;\/m&gt;/g,(_,x)=>M(x))
      .replace(/\*\*([\s\S]+?)\*\*/g,'<b>$1</b>').replace(/_{3,}/g,'<span class="eng" data-say="מה">___</span>').replace(/\n/g,'<br>');
   return h}
 const pkFill=(s,a,V)=>pkHtml(String(s).replace(/_{3,}/,'⟦'+a+'⟧'),V).replace(/⟦([^⟧]*)⟧/,'<span class="ans">$1</span>');
 function pkItem(pool,id){const P=PK.pack.pools[pool]||[];return id!=null?P.find(x=>x.id==id)||P[id]:pick(P)}
+/* a wrong answer → the explanation written for that exact mistake. Keys are templates like the rest of the item
+   ("{a}/{=d+d}"), so they work with changing numbers. Fractions are compared as written (not by value). */
+const pkFracKey=s=>{const t=String(s).trim(),m=t.match(/^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/);return m?[+(m[1]||0),+m[2],+m[3]].join(' '):/^\d+$/.test(t)?[+t,0,1].join(' '):null};
+function pkMistake(it,V){const list=Object.entries(it.mistakes||{});if(!list.length&&!it.form)return null;
+  const hit=(key,v)=>{const k=String(pkSub(key,V));
+    if(it.type=='fraction'){const a=pkFracKey(k);return a!=null&&a===pkFracKey(v)}
+    if(['number','numline','cells'].includes(it.type))return k!==''&&Number(k)===Number(v);
+    return k.toLowerCase()===String(v).toLowerCase()};
+  return v=>{for(const [k,m] of list)if(hit(k,v))return pkHtml(m,V);
+    if(it.type=='fraction'&&it.form&&Math.abs(keyVal(v)-keyVal(pkSub(it.answer,V)))<1e-9)return pkHtml(it.form=='mixed'?'הערך **נכון**! עכשיו כתבו אותו כמספר מעורב: שלמים, ולידם שבר קטן מ-1.':'הערך **נכון**! כאן כותבים הכל כשבר אחד, בלי שלמים.',V);
+    return null}}
 /* one item → one engine part */
 function pkPart(it,V,o={}){
   const T=x=>pkHtml(x,V);const base={hint:T(it.hint),steps:(it.steps||[]).map(s=>typeof s=='string'?{t:T(s)}:{t:T(s.t),v:s.v?T(s.v):''}),line:T(it.line||''),exam:true,examPrompt:null};
-  const mk=it.mistakes?v=>{const m=it.mistakes[String(v).toLowerCase()]??it.mistakes[String(v)];return m?T(m):null}:null;if(mk)base.mistake=mk;
+  const mk=pkMistake(it,V);if(mk)base.mistake=mk;
   const prompt=it.prompt?T(it.prompt):null;
   if(it.type=='choice'){let opts=(it.options||[]).map(x=>typeof x=='string'?{t:x,v:x}:x);const ans=String(pkSub(it.answer,V));
     const keep=o.ez?3:it.show;if(keep&&opts.length>keep){const right=opts.find(x=>String(pkSub(x.v,V))==ans);opts=[right,...shuffle(opts.filter(x=>x!==right)).slice(0,keep-1)]}
-    const H=x=>{const h=T(x.t);return {html:h,val:String(pkSub(x.v,V)),say:htmlToSpeechSafe(h),txt:true}};
+    const H=x=>{const h=T(x.t)+(x.fig?bdFig(x.fig,V):'');return {html:h,val:String(pkSub(x.v,V)),say:htmlToSpeechSafe(h),txt:true}};
     let list=opts.map(H);if(it.shuffle!==false)list=shuffle(list);
     return choice(prompt,list,ans,{...base,alts:(it.alts||[]).map(String)})}
   if(it.type=='number'){const a=it.answer!=null?pkCalc(String(pkSub(it.answer,V)).replace(/^=/,''),V):null;const ac=it.accept;
@@ -46,7 +59,9 @@ function pkPart(it,V,o={}){
     if(ac)p.accept=v=>{const x=+v,lo=pkCalc(pkSub(ac.min,V),V),hi=pkCalc(pkSub(ac.max,V),V);if(isNaN(x)||(ac.integer&&!Number.isInteger(x)))return false;return ac.exclusive?x>lo&&x<hi:x>=lo&&x<=hi};
     return p}
   /* form: "mixed" = a mixed number is required, "improper" = a fraction with no wholes is required; otherwise any equal value counts */
-  if(it.type=='fraction'){const a=pkSub(it.answer,V);return fracPart(prompt,a,{...base,mixed:/ /.test(a),proper:it.form=='mixed',improper:it.form=='improper'})}
+  if(it.type=='fraction'){const a=pkSub(it.answer,V),p=fracPart(prompt,a,{...base,mixed:/ /.test(a),proper:it.form=='mixed',improper:it.form=='improper'});
+    if(it.accept){const lo=keyVal(pkSub(it.accept.min,V)),hi=keyVal(pkSub(it.accept.max,V));p.accept=v=>{const d=+String(v).split('/')[1],x=keyVal(v);return d>0&&x>lo+1e-9&&x<hi-1e-9}}
+    return p}
   if(BOARD_TYPES.includes(it.type))return boardPart(it,V,base,prompt);
   if(it.type=='spell')return spellPart(prompt,pkSub(it.answer,V),{...base,extraLetters:o.ez?1:2});
   throw new Error('unknown item type '+it.type)}
@@ -80,7 +95,7 @@ function loadPack(P){
   resetO(TNAME,Object.fromEntries(TOPICS.map(t=>[t.id,t.name])));
   const TG={},GN={},QN={},LS={};
   P.topics.forEach(t=>{TG[t.id]=[];(t.skills||[]).forEach(s=>{const g='pk_'+s.id;PK.skills[s.id]={...s,topic:t.id};TG[t.id].push(g);GN[g]=s.name;if(s.examQ)QN[g]=s.examQ;G[g]=(p={})=>pkQuestion(s.id,p)});
-    LS[t.id]=(t.lessons||[]).map(l=>({title:pkHtml(l.title),t:pkHtml(l.text),v:l.visual?pkHtml(l.visual):''}))});
+    LS[t.id]=(t.lessons||[]).map(l=>({title:pkHtml(l.title),t:pkHtml(l.text),v:l.visual?pkHtml(l.visual):'',try:l.try||null}))});
   resetO(TOPIC_GENS,TG);resetO(TOPIC_OF,{});for(const [t,gs] of Object.entries(TG))gs.forEach(g=>TOPIC_OF[g]=t);
   resetO(GNAME,GN);resetO(QNUM,QN);resetO(LESSONS,LS);resetO(LESSON_EXTRA,{});resetO(QCG,{});resetO(QNUM2,{});
   EXAM.splice(0,EXAM.length);EXAM_T.splice(0,EXAM_T.length);EXAM2.splice(0,EXAM2.length);
@@ -106,7 +121,9 @@ function validatePack(P){pkNormalize(P);const errs=[];const E=m=>errs.push(m);
   if(P.schema!='masa-pack/1')E('schema');
   if(P.cfg&&P.cfg.look&&!['kids','teen'].includes(P.cfg.look))E('cfg.look must be kids or teen');const pools=P.pools||{};
   (P.topics||[]).forEach(t=>(t.skills||[]).forEach(s=>{if(!pools[s.pool]||!pools[s.pool].length)E(`skill ${s.id}: empty pool ${s.pool}`)}));
-  for(const [pn,items] of Object.entries(pools))items.forEach((it,i)=>{const w=`${pn}[${it.id??i}]`;
+  /* the small tasks inside lessons are items too */
+  const all={...pools};(P.topics||[]).forEach(t=>(t.lessons||[]).forEach((l,i)=>{if(l.try)all[`lesson ${t.id} ${i+1}`]=[l.try]}));
+  for(const [pn,items] of Object.entries(all))items.forEach((it,i)=>{const w=`${pn}[${it.id??i}]`;
     for(let r=0;r<(it.vars?30:1);r++){let V;try{V=pkVars(it.vars)}catch(e){E(w+' vars: '+e.message);break}
       const parts=it.type=='multi'?it.parts:[it];
       for(const pt of parts){if(!['choice','number','fraction','spell',...BOARD_TYPES].includes(pt.type)){E(w+' type '+pt.type);continue}

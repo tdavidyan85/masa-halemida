@@ -23,8 +23,8 @@ function boardPart(it,V,base,prompt){
   else if(mode=='match'){d={L:it.pairs.map(x=>T(x.l)),R:it.pairs.map(x=>T(x.r)),disp:bdMixed(it.pairs.length)};answer=it.pairs.map((_,i)=>i).join(',')}
   else if(mode=='order'){d={items:it.items.map(T),disp:bdMixed(it.items.length)};answer=it.items.map((_,i)=>i).join(',')}
   else if(mode=='tap'){const tk=it.tokens.map(x=>typeof x=='string'?{t:x}:x);d={tokens:tk.map(x=>T(x.t)),ok:tk.map(x=>!!x.ok),ltr:!/[֐-׿]/.test(tk.map(x=>x.t).join(''))};answer=tk.map((x,i)=>x.ok?i:-1).filter(i=>i>=0).join(',')}
-  else if(mode=='numline'){const N=k=>+pkSub(it[k],V);d={from:N('from'),to:N('to'),den:N('den'),at:N('at')};answer=String(d.at)}
-  else{const parts=+pkSub(it.parts,V),wholes=+pkSub(it.wholes??1,V),count=+pkSub(it.count,V);d={shape:it.shape||'pie',parts,wholes,count};answer=String(count)}
+  else if(mode=='numline'){const N=k=>+pkSub(it[k],V);d={from:N('from'),to:N('to'),den:N('den'),at:N('at'),hide:!!it.hide,marks:bdMarks(it.marks,V)};answer=String(d.at)}
+  else{const parts=+pkSub(it.parts,V),wholes=+pkSub(it.wholes??1,V),count=+pkSub(it.count,V);d={shape:it.shape||'pie',parts,wholes,count,icon:it.icon||'⭐'};answer=String(count)}
   return {...base,kind:'board',mode,prompt,d,answer:String(answer)}}
 function boardState(pt){const d=pt.d;
   if(pt.mode=='sort')return {place:d.items.map(()=>-1),sel:null};
@@ -91,20 +91,24 @@ function boardAns(pt){const d=pt.d;
   if(pt.mode=='order')return d.items.join(' ← ');
   if(pt.mode=='tap')return d.tokens.filter((_,i)=>d.ok[i]).join(', ');
   if(pt.mode=='numline')return bdValue(d.at,d.den);
-  return `${d.count} מתוך ${d.parts*d.wholes} חלקים`}
+  return `${d.count} מתוך ${d.parts*d.wholes} ${d.shape=='set'?'':'חלקים'}`}
 /* a number as the child writes it: whole, fraction or mixed number */
 const bdValue=(n,den)=>{const w=Math.floor(n/den),r=n%den;return !r?String(w):w?MX(w,r,den):F(r,den)};
+const bdMarks=(m,V)=>(m||[]).map(x=>({at:+pkSub(x.at,V),t:String(pkSub(x.t,V))}));
 /* number line, always left to right. Integers are labelled; every tick is a button when o.tap */
-function bdLine(d,o){const n=(d.to-d.from)*d.den,W=360,x=i=>20+i*(320/n),sp=320/n;
-  let s=`<svg class="bd-line" viewBox="0 0 ${W} 84" direction="ltr" role="group" aria-label="ישר המספרים מ-${d.from} עד ${d.to}, כל יחידה מחולקת ל-${d.den} חלקים שווים"><line class="axis" x1="8" y1="34" x2="352" y2="34"/>`;
+function bdLine(d,o){const n=(d.to-d.from)*d.den,W=360,x=i=>20+i*(320/n),sp=320/n,marks=d.marks||[],tall=marks.some(m=>m.t.includes('/'));
+  let s=`<svg class="bd-line" viewBox="0 0 ${W} ${tall?100:84}" direction="ltr" role="group" aria-label="ישר המספרים מ-${d.from} עד ${d.to}, כל יחידה מחולקת ל-${d.den} חלקים שווים"><line class="axis" x1="8" y1="34" x2="352" y2="34"/>`;
   for(let i=0;i<=n;i++){const int=i%d.den==0,on=o.sel===i;
-    const mark=`<line class="tk" x1="${x(i)}" y1="${int?20:26}" x2="${x(i)}" y2="${int?48:42}"/>`+(int?`<text x="${x(i)}" y="74">${d.from+i/d.den}</text>`:'');
+    const mark=`<line class="tk" x1="${x(i)}" y1="${int?20:26}" x2="${x(i)}" y2="${int?48:42}"/>`+(int&&!d.hide?`<text x="${x(i)}" y="74">${d.from+i/d.den}</text>`:'');
     if(o.tap)s+=`<g class="bd-tick ${on?o.state:''}" data-a="tick" data-i="${i}" ${o.lock?'':'tabindex="0"'} role="button" aria-pressed="${on}" aria-label="נקודה ${i+1}"><rect x="${x(i)-sp/2}" y="0" width="${sp}" height="66" fill="transparent"/>${mark}<circle class="dot" cx="${x(i)}" cy="34" r="${Math.min(9,sp/2.6)}"/></g>`;
     else s+=mark+(on?`<circle class="pt" cx="${x(i)}" cy="34" r="9"/><path class="pt" d="M${x(i)} 20 l-7 -12 h14 Z"/>`:'')}
+  for(const m of marks){const X=x(m.at-d.from*d.den),f=m.t.split('/');
+    s+=`<line class="tk" x1="${X}" y1="20" x2="${X}" y2="48"/>`+(f.length==2?`<text x="${X}" y="68">${f[0]}</text><line class="tk" x1="${X-9}" y1="75" x2="${X+9}" y2="75"/><text x="${X}" y="96">${f[1]}</text>`:`<text x="${X}" y="74">${m.t}</text>`)}
   return s+'</svg>'}
 /* the static picture of a question (field "fig") */
 function bdFig(fig,V){const N=x=>+pkSub(x,V);let h='';
-  if(fig.numline){const f=fig.numline,d={from:N(f.from),to:N(f.to),den:N(f.den)};h=bdLine(d,{sel:N(f.point)-d.from*d.den})}
+  if(fig.numline){const f=fig.numline,d={from:N(f.from),to:N(f.to),den:N(f.den),hide:!!f.hide,marks:bdMarks(f.marks,V)};h=bdLine(d,{sel:f.point==null?-1:N(f.point)-d.from*d.den})}
+  if(fig.set){const f=fig.set,k=N(f.on);h+=`<div class="bd-set">${[...Array(N(f.parts))].map((_,i)=>`<span class="bd-obj${i<k?' on':''}">${pkEsc(f.icon||'⭐')}</span>`).join('')}</div>`}
   const shape=fig.pie?'pie':fig.bar?'bar':null;
   if(shape){const f=fig[shape],d={shape,parts:N(f.parts),wholes:N(f.wholes??1)},k=N(f.on);
     h+=`<div class="bd-row bd-shapes">${bdShape(d,[...Array(d.parts*d.wholes)].map((_,i)=>i<k),false,true).replace(/ data-a="cell" data-i="\d+"| role="button"| aria-pressed="\w+"| tabindex="0"| aria-label="חלק \d+"/g,'')}</div>`}
@@ -116,8 +120,9 @@ function bdLookOf(P){const c=P&&P.cfg&&P.cfg.look;if(c=='kids'||c=='teen')return
   return ['א','ב','ג','ד','ה','ו'].includes(g)||!g?'kids':'teen'}
 function setLook(P){document.documentElement.dataset.look=bdLookOf(P)}
 /* shapes for 'cells' (pie or bar, one per whole). Kids get a cookie, teens a flat colour. */
-function bdShape(d,on,bad,locked,w0){const W=120,bar=d.shape=='bar';let out='';
-  for(let w=0;w<d.wholes;w++){let s=`<svg class="bd-shape" viewBox="0 0 ${bar?W*1.6:W} ${bar?44:W}" role="group" aria-label="שלם ${w+1} מתוך ${d.wholes}, מחולק ל-${d.parts} חלקים שווים">`;
+function bdShape(d,on,bad,locked,w0){
+  if(d.shape=='set')return `<div class="bd-set" role="group" aria-label="${d.parts} עצמים">${[...Array(d.parts)].map((_,i)=>`<button type="button" class="bd-obj${on[i]?' on':''}" data-a="cell" data-i="${i}" aria-pressed="${!!on[i]}" aria-label="עצם ${i+1}" ${locked?'disabled':''}>${pkEsc(d.icon)}</button>`).join('')}</div>`;const W=120,bar=d.shape=='bar';let out='';
+  for(let w=0;w<d.wholes;w++){let s=`<svg class="bd-shape${bar?' bd-bar':''}" viewBox="0 0 ${bar?W*1.6:W} ${bar?44:W}" role="group" aria-label="שלם ${w+1} מתוך ${d.wholes}, מחולק ל-${d.parts} חלקים שווים">`;
     if(w==0)s+=`<defs><radialGradient id="bdck" cx="38%" cy="32%" r="80%"><stop offset="0" stop-color="#f0bd78"/><stop offset=".7" stop-color="#d9984f"/><stop offset="1" stop-color="#b9743a"/></radialGradient>
       <pattern id="bdchips" width="120" height="120" patternUnits="userSpaceOnUse">${[[30,24,4],[78,18,3.5],[96,50,4],[58,44,3],[22,68,3.5],[70,76,4],[102,92,3.5],[40,100,4],[14,100,3],[150,20,4],[170,30,3.5]].map(([x,y,r])=>`<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r*.8}" fill="#4a2a1a" transform="rotate(${x*3} ${x} ${y})"/>`).join('')}</pattern></defs>`;
     for(let k=0;k<d.parts;k++){const i=w*d.parts+k;
@@ -151,7 +156,7 @@ function boardRender(prev){const pt=SS.q.parts[SS.part],z=view.querySelector('#b
   if(pt.mode=='numline')
     h=bdLine(d,{sel:st.sel,state:st.bad?'wrong':st.good?'right':'on',tap:true,lock:st.done});
   if(pt.mode=='cells')
-    h=`<div class="bd-row bd-shapes ${st.bad?'bad':''} ${st.good?'good':''}">${bdShape(d,st.on,st.bad,st.done)}</div><div class="flabels" style="text-align:center">${st.on.filter(Boolean).length} חלקים צבועים</div>`;
+    h=`<div class="bd-row bd-shapes ${st.bad?'bad':''} ${st.good?'good':''}">${bdShape(d,st.on,st.bad,st.done)}</div><div class="flabels" style="text-align:center">${st.on.filter(Boolean).length} ${d.shape=='set'?'מסומנים':'חלקים צבועים'}</div>`;
   z.innerHTML=h;bdFlip(prev)}
 /* validator part (called from validatePack for every board item, once per random draw of its variables) */
 function boardValidate(pt,V,w,E){const sub=x=>pkSub(x,V);const uniq=a=>new Set(a.map(x=>String(sub(x)))).size==a.length;
@@ -168,7 +173,7 @@ function boardValidate(pt,V,w,E){const sub=x=>pkSub(x,V);const uniq=a=>new Set(a
     else if(d<1||d>12||(t-f)*d>16)E(w+': numline needs den 1..12 and at most 16 steps');
     else if(at<f*d||at>t*d)E(w+': numline "at" is outside the line')}
   if(pt.type=='cells'){const p=+sub(pt.parts),wh=+sub(pt.wholes??1),c=+sub(pt.count);
-    if(!Number.isInteger(p)||p<2||p>12)E(w+': cells parts must be 2..12');
+    const top=pt.shape=='set'?30:12;if(!Number.isInteger(p)||p<2||p>top)E(w+': cells parts must be 2..'+top);
     if(!Number.isInteger(wh)||wh<1||wh>6)E(w+': cells wholes must be 1..6');
     if(!Number.isInteger(c)||c<1||c>p*wh)E(w+': cells count must be 1..parts*wholes (got '+sub(pt.count)+')');
-    if(pt.shape&&!['pie','bar'].includes(pt.shape))E(w+': cells shape must be pie or bar')}}
+    if(pt.shape&&!['pie','bar','set'].includes(pt.shape))E(w+': cells shape must be pie, bar or set')}}
