@@ -25,12 +25,13 @@ const fmtNum=n=>Number.isInteger(n)&&Math.abs(n)>=10000?fmt(n):String(n);
 const pkGap=(n,d)=>{const box=x=>x=='?'?'<i class="qbox">?</i>':x,word=x=>x=='?'?'כמה':x;return `<span class="fr" data-say="${word(n)} חלקי ${word(d)}"><span class="fn">${box(n)}</span><span class="fd">${box(d)}</span></span>`};
 /* markup → html (escaped first, so pack text can never inject html) */
 function pkHtml(s,V){if(s==null||s==='')return '';let h=pkEsc(pkSub(s,V||{}));
+  h=h.replace(/(&lt;\/en&gt;\s*)=/g,'$1\u0002').replace(/=(\s*&lt;en&gt;)/g,'\u0002$1');
   h=h.replace(/&lt;f&gt;\s*(\d+|\?)\s*\/\s*(\d+|\?)\s*&lt;\/f&gt;/g,(_,n,d)=>n=='?'||d=='?'?pkGap(n,d):F(+n,+d))
      .replace(/&lt;mx&gt;\s*(\d+)\s+(\d+|\?)\s*\/\s*(\d+)\s*&lt;\/mx&gt;/g,(_,w,n,d)=>n=='?'?`<span class="mx" data-say="${w} שלמים ועוד כמה חלקי ${d}"><span>${w}</span>${pkGap(n,d)}</span>`:MX(+w,+n,+d))
      .replace(/&lt;hear&gt;([\s\S]*?)&lt;\/hear&gt;/g,(_,x)=>`<span class="hear" role="button" aria-label="לשמוע את המילה" data-say="${x}">🔊</span>`)
-     .replace(/&lt;en&gt;([\s\S]*?)&lt;\/en&gt;/g,(_,x)=>`<span class="eng" dir="ltr" lang="en">${x}</span>`)
+     .replace(/&lt;en&gt;([\s\S]*?)&lt;\/en&gt;/g,(_,x)=>`<span class="eng" dir="ltr" lang="en">${x.replace(/_{3,}/g,'\u0001')}</span>`)
      .replace(/&lt;m&gt;([\s\S]*?)&lt;\/m&gt;/g,(_,x)=>M(x))
-     .replace(/\*\*([\s\S]+?)\*\*/g,'<b>$1</b>').replace(/_{3,}/g,'<span class="eng" data-say="מה">___</span>').replace(/\n/g,'<br>');
+     .replace(/\*\*([\s\S]+?)\*\*/g,'<b>$1</b>').replace(/_{3,}/g,'<span class="eng" data-say="מה">___</span>').replace(/\u0001/g,'<span data-say="blank">___</span>').replace(/\u0002/g,'<span data-say=",">=</span>').replace(/\n/g,'<br>');
   return h}
 const pkFill=(s,a,V)=>pkHtml(String(s).replace(/_{3,}/,'⟦'+a+'⟧'),V).replace(/⟦([^⟧]*)⟧/,'<span class="ans">$1</span>');
 function pkItem(pool,id){const P=PK.pack.pools[pool]||[];return id!=null?P.find(x=>x.id==id)||P[id]:pick(P)}

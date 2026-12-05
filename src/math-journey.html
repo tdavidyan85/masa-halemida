@@ -757,11 +757,18 @@ function noVoiceToast(){
 }
 function pickVoice(){if(!voices.length)return null;if(ST.settings.voice){const v=voices.find(v=>v.name==ST.settings.voice);if(v)return v}
   return voices.find(v=>/natural/i.test(v.name))||voices.find(v=>/online/i.test(v.name))||voices.find(v=>/google/i.test(v.name))||voices[0]}
+/* Hebrew is written without vowels, so a voice guesses ("שבר" = a fraction, or "broke"). Maths words that can be read
+   two ways get their vowels in the spoken text only; the screen does not change. A prefix (ה, ב, ו, ש…) is kept. */
+const SAY_AS={'שבר':'שֶׁבֶר','שברים':'שְׁבָרִים','שלם':'שָׁלֵם','שלמים':'שְׁלֵמִים','מונה':'מוֹנֶה','מונים':'מוֹנִים','מכנה':'מְכַנֶּה','מכנים':'מְכַנִּים',
+  'רבע':'רֶבַע','רבעים':'רְבָעִים','שליש':'שְׁלִישׁ','שלישים':'שְׁלִישִׁים','מדומה':'מְדֻמֶּה','חלקי':'חֶלְקֵי'};
+const SAY_RE=new RegExp('(?<![\\u0591-\\u05EA])((?:ו|ש|כש|וש)?(?:ב|ל|מ|כ)?ה?)('+Object.keys(SAY_AS).sort((a,b)=>b.length-a.length).join('|')+')(?![\\u0591-\\u05EA])','g');
+const sayAs=t=>SUBJECT=='math'||SUBJECT=='fractions'?t.replace(SAY_RE,(_,pre,w)=>pre+SAY_AS[w]):t;
 function speechText(t){
   if(/^\s*[-:]\s*$/.test(t))return t.includes(':')?'חלקי':'פחות';
+  t=t.replace(/[\p{Extended_Pictographic}️‍]/gu,' ').replace(/(^|\s)\/(?=\s|$)/g,'$1,');
   t=t.replace(/(\d),(?=\d{3})/g,'$1').replace(/×/g,' כפול ').replace(/(^|\s):(\s|$)/g,' חלקי ').replace(/−/g,' פחות ').replace(/\s-\s/g,' פחות ')
      .replace(/\+/g,' ועוד ').replace(/=/g,' שווה ').replace(/[()←✓✗⭐🔥✏️👑]|🔊/gu,' ').replace(/ש"ח/g,'שקלים').replace(/סמ"ר/g,'סנטימטר רבוע').replace(/ס"מ/g,'סנטימטר').replace(/[?]/g,'? ');
-  return t.replace(/\s+/g,' ').trim();
+  return sayAs(t.replace(/\s+/g,' ').trim());
 }
 function htmlToSpeech(html){
   const d=document.createElement('div');d.innerHTML=html;
@@ -784,6 +791,7 @@ function tokenize(root){
         ch.replaceWith(frag);
       }else if(ch.nodeType===1){
         if(ch.matches('svg,.os,button,.say'))continue;
+        if(ch.tagName==='BR'){if(toks.length)toks[toks.length-1].pause=true;continue}
         if(ch.matches('.m,[data-say]')){ch.classList.add('w');toks.push({el:ch,say:htmlToSpeech(ch.outerHTML)});continue}
         walk(ch);
       }
@@ -2603,12 +2611,13 @@ const fmtNum=n=>Number.isInteger(n)&&Math.abs(n)>=10000?fmt(n):String(n);
 const pkGap=(n,d)=>{const box=x=>x=='?'?'<i class="qbox">?</i>':x,word=x=>x=='?'?'כמה':x;return `<span class="fr" data-say="${word(n)} חלקי ${word(d)}"><span class="fn">${box(n)}</span><span class="fd">${box(d)}</span></span>`};
 /* markup → html (escaped first, so pack text can never inject html) */
 function pkHtml(s,V){if(s==null||s==='')return '';let h=pkEsc(pkSub(s,V||{}));
+  h=h.replace(/(&lt;\/en&gt;\s*)=/g,'$1\u0002').replace(/=(\s*&lt;en&gt;)/g,'\u0002$1');
   h=h.replace(/&lt;f&gt;\s*(\d+|\?)\s*\/\s*(\d+|\?)\s*&lt;\/f&gt;/g,(_,n,d)=>n=='?'||d=='?'?pkGap(n,d):F(+n,+d))
      .replace(/&lt;mx&gt;\s*(\d+)\s+(\d+|\?)\s*\/\s*(\d+)\s*&lt;\/mx&gt;/g,(_,w,n,d)=>n=='?'?`<span class="mx" data-say="${w} שלמים ועוד כמה חלקי ${d}"><span>${w}</span>${pkGap(n,d)}</span>`:MX(+w,+n,+d))
      .replace(/&lt;hear&gt;([\s\S]*?)&lt;\/hear&gt;/g,(_,x)=>`<span class="hear" role="button" aria-label="לשמוע את המילה" data-say="${x}">🔊</span>`)
-     .replace(/&lt;en&gt;([\s\S]*?)&lt;\/en&gt;/g,(_,x)=>`<span class="eng" dir="ltr" lang="en">${x}</span>`)
+     .replace(/&lt;en&gt;([\s\S]*?)&lt;\/en&gt;/g,(_,x)=>`<span class="eng" dir="ltr" lang="en">${x.replace(/_{3,}/g,'\u0001')}</span>`)
      .replace(/&lt;m&gt;([\s\S]*?)&lt;\/m&gt;/g,(_,x)=>M(x))
-     .replace(/\*\*([\s\S]+?)\*\*/g,'<b>$1</b>').replace(/_{3,}/g,'<span class="eng" data-say="מה">___</span>').replace(/\n/g,'<br>');
+     .replace(/\*\*([\s\S]+?)\*\*/g,'<b>$1</b>').replace(/_{3,}/g,'<span class="eng" data-say="מה">___</span>').replace(/\u0001/g,'<span data-say="blank">___</span>').replace(/\u0002/g,'<span data-say=",">=</span>').replace(/\n/g,'<br>');
   return h}
 const pkFill=(s,a,V)=>pkHtml(String(s).replace(/_{3,}/,'⟦'+a+'⟧'),V).replace(/⟦([^⟧]*)⟧/,'<span class="ans">$1</span>');
 function pkItem(pool,id){const P=PK.pack.pools[pool]||[];return id!=null?P.find(x=>x.id==id)||P[id]:pick(P)}

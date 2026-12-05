@@ -108,6 +108,10 @@ await p.waitForTimeout(1300);await p.focus(`.bd-tick[data-i="${right}"]`);await 
 ok(await p.evaluate(()=>SS.locked||SS.results.length>0),'number line: the right point (by keyboard) is accepted');
 const w=await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);ok(w<=0,'no sideways scroll on a phone: '+w);
 
+// reading aloud: vowels are added to the spoken words only, with their prefixes
+const say=await p.evaluate(()=>({a:speechText('איזה שבר צבוע? בשלם אחד יש כמה רבעים? הַשֶּׁבֶר והמכנה'),b:speechText('משברים ושלמה')}));
+ok(say.a.includes('שֶׁבֶר צבוע')&&say.a.includes('בשָׁלֵם')&&say.a.includes('רְבָעִים')&&say.a.includes('והמְכַנֶּה')&&say.b=='משְׁבָרִים ושלמה','spoken maths words get vowels: '+say.a+' | '+say.b);
+
 // 6. countdown to the test
 const line=await p.evaluate(()=>{const R=Date;const at=(y,m,dd)=>{window.Date=class extends R{constructor(...a){a.length?super(...a):super(y,m-1,dd,10)}};const t=testLine().replace(/<[^>]+>/g,'');window.Date=R;return t};
   return [at(2026,12,5),at(2026,12,14),at(2026,12,15),at(2026,12,16)]});

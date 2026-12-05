@@ -16,6 +16,14 @@ const missing=await p.evaluate(words=>{const all=Object.entries(PK.pack.pools).f
   return words.filter(w=>!all.includes(w))},WORDS);
 ok(missing.length==0,`all ${WORDS.length} words of the unit are practised ${missing.join(', ')}`);
 
+// countdown to the class test
+const line=await p.evaluate(()=>{const R=Date;window.Date=class extends R{constructor(...a){a.length?super(...a):super(2026,11,5,10)}};const t=testLine().replace(/<[^>]+>/g,'');window.Date=R;return t});
+ok(line.includes('23')&&line.includes('28.12'),'countdown to the English test: '+line);
+
+// reading aloud: an English sentence stays in one piece, no "equals" between a word and its translation, no emoji
+const sp=await p.evaluate(()=>({blank:htmlToSpeech(pkHtml('<en>My ___ is in May.</en>')),card:htmlToSpeech(pkHtml('🎂 <en>birthday</en> = **יום הולדת**')),slash:speechText('/'),math:htmlToSpeech(pkHtml('2 + 3 = 5'))}));
+ok(sp.blank=='My blank is in May.'&&!/שווה|🎂/.test(sp.card)&&sp.slash==','&&/שווה/.test(sp.math),'reading of mixed Hebrew and English is smooth '+JSON.stringify(sp));
+
 // 2. every question of every skill renders clean text, with exactly one right option
 const typed=await p.evaluate(()=>{const bad=[];let parts=0;
   for(const [s,sk] of Object.entries(PK.skills))for(let ix=0;ix<PK.pack.pools[sk.pool].length;ix++)for(let k=0;k<3;k++){const q=G['pk_'+s]({ix});
