@@ -45,15 +45,18 @@ function pkPart(it,V,o={}){
     const p=num(prompt,a??(ac&&ac.example),{...base,dec:!!it.decimal||!Number.isInteger(+a)});
     if(ac)p.accept=v=>{const x=+v,lo=pkCalc(pkSub(ac.min,V),V),hi=pkCalc(pkSub(ac.max,V),V);if(isNaN(x)||(ac.integer&&!Number.isInteger(x)))return false;return ac.exclusive?x>lo&&x<hi:x>=lo&&x<=hi};
     return p}
-  if(it.type=='fraction')return fracPart(prompt,pkSub(it.answer,V),{...base,mixed:/ /.test(it.answer)});
+  /* form: "mixed" = a mixed number is required, "improper" = a fraction with no wholes is required; otherwise any equal value counts */
+  if(it.type=='fraction'){const a=pkSub(it.answer,V);return fracPart(prompt,a,{...base,mixed:/ /.test(a),proper:it.form=='mixed',improper:it.form=='improper'})}
   if(BOARD_TYPES.includes(it.type))return boardPart(it,V,base,prompt);
   if(it.type=='spell')return spellPart(prompt,pkSub(it.answer,V),{...base,extraLetters:o.ez?1:2});
   throw new Error('unknown item type '+it.type)}
 function pkQuestion(skill,p={}){
   const sk=PK.skills[skill],it=p.item||(p.ix!=null?(PK.pack.pools[sk.pool]||[])[p.ix]:pkItem(sk.pool,p.id));const V=pkVars(it.vars);
   const parts=it.type=='multi'?it.parts.map(x=>pkPart(x,V,p)):[pkPart(it,V,p)];
-  const q={topic:sk.topic,text:pkHtml(p.paper&&it.paperText?it.paperText:(it.text||sk.text||''),V),visual:it.visual?`<div class="${it.box?'pkbox':'bigmath'} ${it.big?'bigword':''}">${pkHtml(it.visual,V)}${it.sub&&!p.paper?`<span class="tr">${pkHtml(it.sub,V)}</span>`:''}</div>`:'',
+  const q={topic:sk.topic,text:pkHtml(p.paper&&it.paperText?it.paperText:(it.text||sk.text||''),V),visual:(it.visual?`<div class="${it.box?'pkbox':'bigmath'} ${it.big?'bigword':''}">${pkHtml(it.visual,V)}${it.sub&&!p.paper?`<span class="tr">${pkHtml(it.sub,V)}</span>`:''}</div>`:'')+(it.fig?bdFig(it.fig,V):''),
     parts,paper:(it.paper||(it.line?[it.line]:[])).map(x=>pkHtml(x,V)),rec:String(it.id||pkSub(it.visual||it.text,V)).replace(/<[^>]+>/g,'').slice(0,40),srsGen:'pk_'+skill};
+  /* "my way" notebook: a multi-step item with a written solution but no per-step lines records that solution */
+  if(it.type=='multi'&&q.paper.length&&!it.parts.some(x=>x.line))q.parts[q.parts.length-1].line=q.paper.join('<br>');
   if(it.type=='multi'&&!it.guided)q.parts.forEach(x=>x.exam=true);
   else if(it.type=='multi')q.parts.forEach((x,i)=>{x.exam=i==q.parts.length-1;x.keepLine=i<q.parts.length-1;x.replaceLast=i>0});
   return q}

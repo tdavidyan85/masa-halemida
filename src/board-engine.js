@@ -7,10 +7,12 @@
      order  put in order (listed correctly) { items:["first","second",…] }
      tap    tap the right words             { tokens:["The",{t:"cat",ok:true},"runs"] }
      cells  colour parts of a shape         { shape:"pie|bar", parts:4, wholes:1, count:3 }
+     numline tap a point on a number line  { from:0, to:2, den:4, at:7 }   (the value is at/den)
+   A static picture for any question type: fig:{ numline:{from,to,den,point} } or fig:{ pie|bar:{parts,on,wholes} }
    (synced into math-journey.html by sync_engine.py, together with pack-engine.js)                                  */
-const BOARD_TYPES=['sort','match','order','tap','cells'];
+const BOARD_TYPES=['sort','match','order','tap','cells','numline'];
 /* the look (kids/teen) comes from the pack's class: see bdLookOf */
-const BD_SAY={sort:'לחצו על פריט ואז על הקבוצה שלו.',match:'לחצו על פריט בצד אחד ואז על הפריט שמתאים לו.',order:'לחצו על הפריטים לפי הסדר.',tap:'לחצו על המילים הנכונות.',cells:'לחצו על החלקים כדי לצבוע אותם.'};
+const BD_SAY={sort:'לחצו על פריט ואז על הקבוצה שלו.',match:'לחצו על פריט בצד אחד ואז על הפריט שמתאים לו.',order:'לחצו על הפריטים לפי הסדר.',tap:'לחצו על המילים הנכונות.',cells:'לחצו על החלקים כדי לצבוע אותם.',numline:'לחצו על הנקודה הנכונה על ישר המספרים.'};
 const bdMixed=n=>{const idx=[...Array(n).keys()];let d=shuffle(idx.slice());for(let k=0;k<6&&n>1&&d.every((x,i)=>x==i);k++)d=shuffle(idx.slice());return d};
 /* one pack item → one engine part (kind 'board') */
 function boardPart(it,V,base,prompt){
@@ -21,6 +23,7 @@ function boardPart(it,V,base,prompt){
   else if(mode=='match'){d={L:it.pairs.map(x=>T(x.l)),R:it.pairs.map(x=>T(x.r)),disp:bdMixed(it.pairs.length)};answer=it.pairs.map((_,i)=>i).join(',')}
   else if(mode=='order'){d={items:it.items.map(T),disp:bdMixed(it.items.length)};answer=it.items.map((_,i)=>i).join(',')}
   else if(mode=='tap'){const tk=it.tokens.map(x=>typeof x=='string'?{t:x}:x);d={tokens:tk.map(x=>T(x.t)),ok:tk.map(x=>!!x.ok),ltr:!/[֐-׿]/.test(tk.map(x=>x.t).join(''))};answer=tk.map((x,i)=>x.ok?i:-1).filter(i=>i>=0).join(',')}
+  else if(mode=='numline'){const N=k=>+pkSub(it[k],V);d={from:N('from'),to:N('to'),den:N('den'),at:N('at')};answer=String(d.at)}
   else{const parts=+pkSub(it.parts,V),wholes=+pkSub(it.wholes??1,V),count=+pkSub(it.count,V);d={shape:it.shape||'pie',parts,wholes,count};answer=String(count)}
   return {...base,kind:'board',mode,prompt,d,answer:String(answer)}}
 function boardState(pt){const d=pt.d;
@@ -28,6 +31,7 @@ function boardState(pt){const d=pt.d;
   if(pt.mode=='match')return {pair:d.L.map(()=>-1),selL:null,selR:null};
   if(pt.mode=='order')return {seq:[]};
   if(pt.mode=='tap')return {on:d.tokens.map(()=>false)};
+  if(pt.mode=='numline')return {sel:null};
   return {on:[...Array(d.parts*d.wholes)].map(()=>false)}}
 function boardHtml(pt){return `<div class="bd bd-${pt.mode}" id="bdZone"></div><div class="actions" style="justify-content:center"><button class="big" id="bdOk">בדיקה ✓</button></div>`}
 function boardInit(pt){SS.bd=boardState(pt);const z=view.querySelector('#bdZone');
@@ -43,6 +47,7 @@ function boardAct(pt,a,i){const st=SS.bd;st.flag=null;st.bad=false;const prev=pt
   else if(a=='pick')st.seq.push(i);
   else if(a=='slot')st.seq.splice(i,1);
   else if(a=='tok'||a=='cell')st.on[i]=!st.on[i];
+  else if(a=='tick')st.sel=st.sel===i?null:i;
   if(pt.mode=='match'&&st.selL!=null&&st.selR!=null){st.pair[st.selL]=st.selR;st.selL=st.selR=null}
   boardRender(prev)}
 /* what the child built, as the same string as pt.answer; null while it is incomplete */
@@ -51,9 +56,10 @@ function boardCanon(pt){const st=SS.bd;
   if(pt.mode=='match')return st.pair.every(x=>x>=0)?st.pair.join(','):null;
   if(pt.mode=='order')return st.seq.length==pt.d.items.length?st.seq.join(','):null;
   if(pt.mode=='tap')return st.on.some(Boolean)?st.on.map((x,i)=>x?i:-1).filter(i=>i>=0).join(','):null;
+  if(pt.mode=='numline')return st.sel==null?null:String(pt.d.from*pt.d.den+st.sel);
   return st.on.some(Boolean)?String(st.on.filter(Boolean).length):null}
 function boardCheck(pt){if(SS.locked||SS.bd.done)return;const v=boardCanon(pt);
-  if(v==null){coach({sort:'עוד לא מיינת את כל הפריטים.',match:'עוד לא חיברת את כל הזוגות.',order:'עוד לא סידרת את כל הפריטים.',tap:'עוד לא סימנת אף מילה.',cells:'עוד לא צבעת אף חלק.'}[pt.mode],'hint','think');return}
+  if(v==null){coach({sort:'עוד לא מיינת את כל הפריטים.',match:'עוד לא חיברת את כל הזוגות.',order:'עוד לא סידרת את כל הפריטים.',tap:'עוד לא סימנת אף מילה.',cells:'עוד לא צבעת אף חלק.',numline:'עוד לא בחרת נקודה.'}[pt.mode],'hint','think');return}
   answer(v,null)}
 function boardFlags(pt){const st=SS.bd,d=pt.d,f={};
   if(pt.mode=='sort')d.items.forEach((x,i)=>f[i]=st.place[i]==x.b?'right':'wrong');
@@ -62,7 +68,7 @@ function boardFlags(pt){const st=SS.bd,d=pt.d,f={};
   if(pt.mode=='tap')d.ok.forEach((ok,i)=>{if(st.on[i])f[i]=ok?'right':'wrong';else if(ok)f[i]='miss'});
   return f}
 /* wrong answer: show what is right and what is not, then take back only the wrong pieces */
-function boardWrong(pt){const st=SS.bd;st.flag=boardFlags(pt);if(pt.mode=='cells')st.bad=true;boardRender();
+function boardWrong(pt){const st=SS.bd;st.flag=boardFlags(pt);if(pt.mode=='cells'||pt.mode=='numline')st.bad=true;boardRender();
   setTimeout(()=>{if(SS.locked||SS.bd!==st||!view.querySelector('#bdZone'))return;const f=st.flag||{};st.flag=null;st.bad=false;
     if(pt.mode=='sort')pt.d.items.forEach((_,i)=>{if(f[i]=='wrong')st.place[i]=-1});
     if(pt.mode=='match')st.pair.forEach((_,i)=>{if(f[i]=='wrong')st.pair[i]=-1});
@@ -77,14 +83,32 @@ function boardRight(pt){const st=SS.bd,d=pt.d;if(!st)return;st.done=true;st.flag
   if(pt.mode=='order'){st.seq=d.items.map((_,i)=>i);d.items.forEach((_,i)=>st.flag[i]='right')}
   if(pt.mode=='tap'){st.on=d.ok.slice();d.ok.forEach((ok,i)=>{if(ok)st.flag[i]='right'})}
   if(pt.mode=='cells'){st.on=st.on.map((_,i)=>i<d.count);st.good=true}
-  st.sel=st.selL=st.selR=null;boardRender()}
+  st.sel=st.selL=st.selR=null;if(pt.mode=='numline'){st.sel=d.at-d.from*d.den;st.good=true}boardRender()}
 /* the answer as text (used by the explanation) */
 function boardAns(pt){const d=pt.d;
   if(pt.mode=='sort')return d.bins.map((b,bi)=>`<b>${b}</b>: ${d.items.filter(x=>x.b==bi).map(x=>x.h).join(', ')}`).join('<br>');
   if(pt.mode=='match')return d.L.map((l,i)=>`${l} ↔ ${d.R[i]}`).join('<br>');
   if(pt.mode=='order')return d.items.join(' ← ');
   if(pt.mode=='tap')return d.tokens.filter((_,i)=>d.ok[i]).join(', ');
+  if(pt.mode=='numline')return bdValue(d.at,d.den);
   return `${d.count} מתוך ${d.parts*d.wholes} חלקים`}
+/* a number as the child writes it: whole, fraction or mixed number */
+const bdValue=(n,den)=>{const w=Math.floor(n/den),r=n%den;return !r?String(w):w?MX(w,r,den):F(r,den)};
+/* number line, always left to right. Integers are labelled; every tick is a button when o.tap */
+function bdLine(d,o){const n=(d.to-d.from)*d.den,W=360,x=i=>20+i*(320/n),sp=320/n;
+  let s=`<svg class="bd-line" viewBox="0 0 ${W} 84" direction="ltr" role="group" aria-label="ישר המספרים מ-${d.from} עד ${d.to}, כל יחידה מחולקת ל-${d.den} חלקים שווים"><line class="axis" x1="8" y1="34" x2="352" y2="34"/>`;
+  for(let i=0;i<=n;i++){const int=i%d.den==0,on=o.sel===i;
+    const mark=`<line class="tk" x1="${x(i)}" y1="${int?20:26}" x2="${x(i)}" y2="${int?48:42}"/>`+(int?`<text x="${x(i)}" y="74">${d.from+i/d.den}</text>`:'');
+    if(o.tap)s+=`<g class="bd-tick ${on?o.state:''}" data-a="tick" data-i="${i}" ${o.lock?'':'tabindex="0"'} role="button" aria-pressed="${on}" aria-label="נקודה ${i+1}"><rect x="${x(i)-sp/2}" y="0" width="${sp}" height="66" fill="transparent"/>${mark}<circle class="dot" cx="${x(i)}" cy="34" r="${Math.min(9,sp/2.6)}"/></g>`;
+    else s+=mark+(on?`<circle class="pt" cx="${x(i)}" cy="34" r="9"/><path class="pt" d="M${x(i)} 20 l-7 -12 h14 Z"/>`:'')}
+  return s+'</svg>'}
+/* the static picture of a question (field "fig") */
+function bdFig(fig,V){const N=x=>+pkSub(x,V);let h='';
+  if(fig.numline){const f=fig.numline,d={from:N(f.from),to:N(f.to),den:N(f.den)};h=bdLine(d,{sel:N(f.point)-d.from*d.den})}
+  const shape=fig.pie?'pie':fig.bar?'bar':null;
+  if(shape){const f=fig[shape],d={shape,parts:N(f.parts),wholes:N(f.wholes??1)},k=N(f.on);
+    h+=`<div class="bd-row bd-shapes">${bdShape(d,[...Array(d.parts*d.wholes)].map((_,i)=>i<k),false,true).replace(/ data-a="cell" data-i="\d+"| role="button"| aria-pressed="\w+"| tabindex="0"| aria-label="חלק \d+"/g,'')}</div>`}
+  return `<div class="bd bd-fig">${h}</div>`}
 /* look: "kids" (default) or "teen", from the pack's class (subject.grade) or cfg.look. Colour keeps ONE meaning: the colour of a group. */
 function bdLookOf(P){const c=P&&P.cfg&&P.cfg.look;if(c=='kids'||c=='teen')return c;
   const g=String((P&&P.subject&&P.subject.grade)||'').replace(/[׳'"״\s]/g,'');
@@ -124,6 +148,8 @@ function boardRender(prev){const pt=SS.q.parts[SS.part],z=view.querySelector('#b
       <div class="bd-tray">${d.disp.filter(i=>!st.seq.includes(i)).map(i=>chip('pick',i,d.items[i])).join('')}</div>`;
   if(pt.mode=='tap')
     h=`<div class="bd-row bd-text" dir="${d.ltr?'ltr':'rtl'}">${d.tokens.map((t,i)=>`<button class="bd-tok ${st.on[i]?'on':''} ${f[i]||''}" data-a="tok" data-i="${i}" aria-pressed="${!!st.on[i]}"${lock}>${t}</button>`).join(' ')}</div>`;
+  if(pt.mode=='numline')
+    h=bdLine(d,{sel:st.sel,state:st.bad?'wrong':st.good?'right':'on',tap:true,lock:st.done});
   if(pt.mode=='cells')
     h=`<div class="bd-row bd-shapes ${st.bad?'bad':''} ${st.good?'good':''}">${bdShape(d,st.on,st.bad,st.done)}</div><div class="flabels" style="text-align:center">${st.on.filter(Boolean).length} חלקים צבועים</div>`;
   z.innerHTML=h;bdFlip(prev)}
@@ -137,6 +163,10 @@ function boardValidate(pt,V,w,E){const sub=x=>pkSub(x,V);const uniq=a=>new Set(a
     if(!uniq(pt.pairs.map(x=>x.l))||!uniq(pt.pairs.map(x=>x.r)))E(w+': duplicate side in pairs')}
   if(pt.type=='order'){if(!Array.isArray(pt.items)||pt.items.length<2)return E(w+': order needs 2+ items');if(!uniq(pt.items))E(w+': duplicate items')}
   if(pt.type=='tap'){if(!Array.isArray(pt.tokens)||pt.tokens.length<2)return E(w+': tap needs tokens');if(!pt.tokens.some(x=>x&&x.ok))E(w+': tap needs at least one {ok:true} token')}
+  if(pt.type=='numline'){const N=k=>+sub(pt[k]),f=N('from'),t=N('to'),d=N('den'),at=N('at');
+    if(![f,t,d,at].every(Number.isInteger)||t<=f)E(w+': numline needs integers and to > from');
+    else if(d<1||d>12||(t-f)*d>16)E(w+': numline needs den 1..12 and at most 16 steps');
+    else if(at<f*d||at>t*d)E(w+': numline "at" is outside the line')}
   if(pt.type=='cells'){const p=+sub(pt.parts),wh=+sub(pt.wholes??1),c=+sub(pt.count);
     if(!Number.isInteger(p)||p<2||p>12)E(w+': cells parts must be 2..12');
     if(!Number.isInteger(wh)||wh<1||wh>6)E(w+': cells wholes must be 1..6');

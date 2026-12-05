@@ -60,7 +60,7 @@ check(await p.evaluate(()=>SS.results.length==0&&/עוד לא/.test(document.que
 
 // the exam: all board questions answered right
 await p.evaluate(()=>startSession('exam',1));await p.waitForTimeout(250);let ended=false;
-for(let t=0;t<40;t++){const st=await p.evaluate(()=>{if(!view.querySelector('#partZone'))return 'end';const pt=SS.q.parts[SS.part];answer(String(pt.answer),null);return 1});if(st=='end'){ended=true;break}await p.waitForTimeout(220)}
+for(let t=0;t<40;t++){const st=await p.evaluate(()=>{if(!view.querySelector('#partZone'))return 'end';const pt=SS.q.parts[SS.part];let v=String(pt.answer);if(pt.kind=='frac'&&!v.includes(' '))v='0 '+v;/* as the fraction keypad sends it */answer(v,null);return 1});if(st=='end'){ended=true;break}await p.waitForTimeout(220)}
 const [n,right]=await p.evaluate(()=>[SS.results.length,SS.results.filter(Boolean).length]);
 check(ended&&n>=5&&right==n,`exam: reaches its end with every answer counted right (${right}/${n})`);
 
