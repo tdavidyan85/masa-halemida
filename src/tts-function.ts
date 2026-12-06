@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
   const obj = `${SB}/storage/v1/object/tts/${path}`;
   const auth = { apikey: SR, Authorization: `Bearer ${SR}` };
   const cached = await fetch(obj, { headers: auth });
-  if (cached.ok) return audio(await cached.arrayBuffer(), true);
+  if (cached.ok) { const c = await cached.arrayBuffer(); if (c.byteLength >= 200) return audio(c, true); } // an empty or broken saved file is made again
 
   // a new sentence costs money: only from our own site, only with a key, only under the monthly cap
   const from = req.headers.get("origin") || (req.headers.get("referer") || "").replace(/^(https?:\/\/[^/]+).*$/, "$1");
@@ -65,6 +65,7 @@ Deno.serve(async (req) => {
   });
   if (!az.ok) return json(502, { error: "azure", status: az.status });
   const buf = await az.arrayBuffer();
+  if (buf.byteLength < 200) return json(502, { error: "empty" }); // never save or send an empty answer
   await Promise.all([
     fetch(obj, { method: "POST", headers: { ...auth, "Content-Type": "audio/mpeg", "x-upsert": "true" }, body: buf }).catch(() => null),
     rpc("tts_add", { p_chars: t.length }).catch(() => null),
