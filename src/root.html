@@ -52,8 +52,8 @@ footer a{color:var(--muted)}
   </section>
   <h2>חשבון</h2>
   <div class="subjects">
-    <a class="subj" href="fractions/" data-say="חשבון. שברים. הכנה למבחן"><div class="ic" style="background:#d6f5c9">½</div><span class="nm">שברים</span><span class="st">כיתה ה׳ · הכנה למבחן ב-15.12</span></a>
-    <a class="subj" href="math/" data-say="חשבון כללי, כיתה ה"><div class="ic" style="background:#ffe0c4">×÷</div><span class="nm">חשבון כללי</span><span class="st" id="st-math">כיתה ה׳ · שיעורים, תרגול ו-8 מבחנים</span></a>
+    <a class="subj" href="fractions/" data-say="חשבון. שברים. הכנה למבחן"><div class="ic" style="background:#d6f5c9">½</div><span class="nm">שברים</span><span class="st">כל החומר למבחן ב-15.12, ורק הוא</span></a>
+    <a class="subj" href="math/" data-say="חשבון כללי, כיתה ה"><div class="ic" style="background:#ffe0c4">×÷</div><span class="nm">חשבון כללי</span><span class="st" id="st-math">כל נושאי כיתה ה׳, כולל עשרוניים · לא חלק ממבחן 15.12</span></a>
   </div>
   <h2>אנגלית</h2>
   <div class="subjects">
@@ -74,7 +74,7 @@ document.getElementById('stars').textContent=ST.stars||0;
 document.getElementById('owl').innerHTML=owlSVG(110);
 if(kid)document.getElementById('hello').textContent=`היי ${kid}! מה נתרגל היום?`;
 const n=Object.values(ST.genStats||{}).reduce((a,x)=>a+(x.n||0),0);
-if(n)document.getElementById('st-math').textContent=`כיתה ה׳ · כבר ענית על ${n} שאלות`;
+if(n)document.getElementById('st-math').textContent=`כבר ענית על ${n} שאלות · לא חלק ממבחן 15.12`;
 let sess=null;try{sess=JSON.parse(localStorage.getItem('mj-session-math')||localStorage.getItem('mj-session')||'null')}catch(e){}
 if(sess&&sess.idx<sess.items.length)document.querySelector('a[href="math/"]').classList.add('now');
 let sessE=null;try{sessE=JSON.parse(localStorage.getItem('mj-session-english')||'null')}catch(e){}

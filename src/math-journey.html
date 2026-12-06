@@ -148,6 +148,13 @@ html[data-look="teen"]{--bd-sandd:#c9bb98;--bd-off:#eef0f8;--bd-cut:#fff;--bd-on
 .opt.bd-chip.right{background:var(--cbg);opacity:1;box-shadow:0 5px 0 var(--cd),0 0 0 3px var(--good)}
 .opt.bd-chip.wrong{background:var(--cbg);opacity:1;box-shadow:0 5px 0 var(--cd),0 0 0 3px var(--bad);animation:bdshake .4s}
 .opt.bd-chip.miss{border:2px dashed var(--good)}
+/* the theme's general button colour must not paint over a chip's own colour: a matched pair / sorted chip keeps its colour, so the child sees it worked */
+html[data-look] .opt.bd-chip{background:var(--cbg);box-shadow:0 5px 0 var(--cd)}
+html[data-look] .opt.bd-chip:hover:not(:disabled){background:var(--cbg)}
+html[data-look] .opt.bd-chip.sel{box-shadow:0 9px 0 var(--cd),0 0 0 4px var(--card),0 0 0 8px var(--accent)}
+html[data-look] .opt.bd-chip.right{background:var(--cbg);box-shadow:0 5px 0 var(--cd),0 0 0 3px var(--good)}
+html[data-look] .opt.bd-chip.wrong{background:var(--cbg);box-shadow:0 5px 0 var(--cd),0 0 0 3px var(--bad)}
+html[data-look] .opt.bd-chip.bd-empty{background:transparent;box-shadow:none}
 .opt.bd-chip.bd-empty{background:transparent;box-shadow:none;border:2px dashed var(--line);opacity:.6}
 .bd-chip.right::after,.bd-chip.wrong::after,.bd-tok.right::after,.bd-tok.wrong::after{position:absolute;top:-9px;inset-inline-end:-9px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:700 13px/1 system-ui,sans-serif;color:#fff}
 .bd-chip.right::after,.bd-tok.right::after{content:"✓";background:var(--good)}.bd-chip.wrong::after,.bd-tok.wrong::after{content:"✗";background:var(--bad)}

@@ -20,6 +20,12 @@ async function play(pt,right){
   await p.click('#bdOk')}
 const res=()=>p.evaluate(()=>SS.results.slice());
 
+// the child must SEE a matched pair: the chip takes its pair colour (a theme rule once painted every chip the same sand colour)
+await open('pk_words','w1');
+await click('L',0);await click('R',0);
+const col=await p.evaluate(()=>{const c=document.querySelector('#bdZone [data-a="L"][data-i="0"]'),r=document.querySelector('#bdZone [data-a="L"][data-i="1"]');return {paired:getComputedStyle(c).backgroundColor,plain:getComputedStyle(r).backgroundColor}});
+check(col.paired!==col.plain,'a matched pair is coloured differently from the unmatched chips '+JSON.stringify(col));
+
 // every mechanic in the fractions unit: [skill, item id (or none)]
 const CASES=[['pk_sizes','s1'],['pk_words','w1'],['pk_order','o1'],['pk_equal','e1'],['pk_equal','e2'],['pk_paint','pie'],['pk_paint','bar'],['pk_paintbig','pb1'],['pk_words','w3'],['pk_order','o3']];
 for(const [g,id] of CASES){
