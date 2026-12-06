@@ -72,6 +72,19 @@ h2.sec-t{font-family:var(--f-display);font-weight:400;font-size:26px;margin:26px
 .world .nm{font-family:var(--f-display);font-size:23px}
 .bar{height:12px;background:var(--paper);border-radius:99px;overflow:hidden;border:2px solid var(--line)}
 .bar i{display:block;height:100%;background:var(--good);border-radius:99px}
+.trk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+.trk>div{border:2px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card)}
+.trk b{display:block;font-size:26px}
+.trk small{color:var(--muted)}
+.strip{display:flex;gap:4px;align-items:flex-end;height:100px;margin:8px 0 2px}
+.strip>div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:12px;gap:2px;min-width:0;height:100%}
+.strip i{display:block;width:100%;max-width:26px;border-radius:6px 6px 0 0;min-height:3px}
+.chip2{display:inline-block;padding:2px 10px;border-radius:99px;font-size:15px;border:2px solid var(--line);white-space:nowrap}
+.chip2.bad{background:#ffe3e0;border-color:var(--bad)}.chip2.mid{background:#fff3c4;border-color:var(--fill)}.chip2.good{background:#dff5e3;border-color:var(--good)}
+.trend{direction:ltr;unicode-bidi:isolate}
+.rowc{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:2px solid var(--line)}
+.rowc .nm{flex:1;min-width:0}
+.rowc .iconbtn{flex:none}
 .world .meta{font-size:15px;color:var(--muted)}
 .row2{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-top:14px}
 .panel{background:var(--card);border:3px solid var(--ink);border-radius:20px;padding:18px;box-shadow:4px 4px 0 var(--ink)}
@@ -2305,7 +2318,9 @@ function finishQ(firstTry,given){
     else if(!firstTry&&SS.requeued<3&&SS.mode!='review'&&SS.mode!='sheet'){SS.items.push({g:q.gen});SS.requeued++}
     SS.miss=firstTry?0:(SS.miss||0)+1;}
   ST.daily=ST.daily||{};const dd=ST.daily[today()]||(ST.daily[today()]={n:0,first:0});dd.n++;if(firstTry)dd.first++;
-  ST.genStats=ST.genStats||{};const gs=ST.genStats[q.gen]||(ST.genStats[q.gen]={n:0,first:0});gs.n++;if(firstTry)gs.first++;
+  ST.genStats=ST.genStats||{};const gs=ST.genStats[q.gen]||(ST.genStats[q.gen]={n:0,first:0});gs.n++;if(firstTry)gs.first++;gs.r=((gs.r||'')+(firstTry?'1':'0')).slice(-8);gs.last=today();
+  {ST.dlog=ST.dlog||{};const dl=ST.dlog[today()]||(ST.dlog[today()]={}),dt=dl[q.topic]||(dl[q.topic]={n:0,first:0});dt.n++;if(firstTry)dt.first++;
+    const ks=Object.keys(ST.dlog);if(ks.length>40){const ts=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d).getTime()};ks.sort((a,b)=>ts(a)-ts(b)).slice(0,ks.length-30).forEach(k=>delete ST.dlog[k])}}
   save();refreshChips();
   logAnswer({ts:Date.now(),date:today(),mode:SS.mode,exam:SS.examId||null,topic:q.topic,gen:q.gen,q:q.rec,firstTry,solvedAlone:firstTry||!SS.explained,explained:SS.explained,fails:SS.fails||[],secs:Math.round((Date.now()-SS.t0)/1000)});
   track('q',{mode:SS.mode,gen:q.gen,topic:q.topic,ok:!!firstTry,ms:Math.min(Date.now()-SS.t0,86400000)});
@@ -2436,6 +2451,58 @@ function buildReport(){
   L.push(`⭐ ${ST.stars} כוכבים`);
   return L.join('\n');
 }
+/* ================= PARENT TRACKING: what the child did, and where he needs strengthening =================
+   Built only from numbers kept on this device (days, topics, skills, last failed steps). Nothing is sent anywhere. */
+const dayKey=o=>{const d=new Date();d.setDate(d.getDate()-o);return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`};
+const HE_DAY=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+const clean=x=>String(x==null?'':x).replace(/[<>&"]/g,'').slice(0,60);
+function topicStatus(s){if(!s.n)return ['לא התחיל','',null];const a=s.first/s.n;if(s.n<6)return ['עוד מעט נתונים','mid',a];return a>=.8?['חזק','good',a]:a>=.6?['בדרך','mid',a]:['צריך חיזוק','bad',a]}
+function parentTrack(){
+  stopSpeech();
+  const D=ST.daily||{},DL=ST.dlog||{},pct=(f,n)=>n?Math.round(f/n*100):null;
+  const sum=(a,b)=>{let n=0,f=0,act=0;for(let i=a;i<b;i++){const x=D[dayKey(i)];if(x&&x.n){act++;n+=x.n;f+=x.first}}return {n,f,act}};
+  const w1=sum(0,7),w0=sum(7,14),p1=pct(w1.f,w1.n),p0=pct(w0.f,w0.n);
+  const arrow=p1==null||p0==null?'':p1>p0+4?' ⬆️':p1<p0-4?' ⬇️':' ➡️';
+  const strip=Array.from({length:14},(_,i)=>{const k=dayKey(i),x=D[k]||{n:0,first:0},a=x.n?x.first/x.n:0,h=x.n?Math.max(6,Math.min(x.n,40)/40*76):3,d=new Date();d.setDate(d.getDate()-i);
+    const col=!x.n?'var(--line)':a>=.75?'var(--good)':a>=.5?'var(--fill)':'var(--bad)';
+    return `<div title="${d.getDate()}.${d.getMonth()+1}: ${x.n} שאלות"><i style="height:${h}px;background:${col}"></i><span>${x.n||''}</span><span style="color:var(--muted)">${d.getDate()}</span></div>`}).join('');
+  const recent=[];for(let i=0;i<14&&recent.length<7;i++){const k=dayKey(i),x=D[k];if(!x||!x.n)continue;const d=new Date();d.setDate(d.getDate()-i);
+    const tp=Object.entries(DL[k]||{}).filter(([t])=>TNAME[t]).sort((a,b)=>b[1].n-a[1].n).map(([t,v])=>`<bdi>${TNAME[t]}: ${v.n} שאלות, ${Math.round(v.first/v.n*100)}%</bdi>`).join('<br>');
+    recent.push(`<div class="rowc"><div class="nm"><b>יום ${HE_DAY[d.getDay()]}, ${d.getDate()}.${d.getMonth()+1}</b><br>${x.n} שאלות, ${Math.round(x.first/x.n*100)}% נכון מהפעם הראשונה${tp?`<br><small>${tp}</small>`:''}</div></div>`)}
+  const tr=TOPICS.map(t=>{const s=tstat(t.id);return {t,s,st:topicStatus(s)}}).sort((a,b)=>(a.st[2]==null?2:a.st[2])-(b.st[2]==null?2:b.st[2]));
+  const weak=weakGens().filter(x=>GNAME[x.g]);
+  const fl=(ST.flog||[]).filter(f=>GNAME[f.g]).slice(-6).reverse();
+  const ex=Object.entries(EXS()).map(([id,e])=>`מבחן ${clean(id)}: ${e.best} מתוך ${e.n}`);
+  const ww=Object.entries((ST.weak||{})[SUBJECT]||{}).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([k])=>clean(k));
+  const nm=clean(kid())||'הילד';
+  const topicRows=tr.map(({t,s,st})=>`<div class="rowc"><div class="nm"><b>${t.name}</b><br><small>${s.n} שאלות</small></div><span class="chip2 ${st[1]}">${st[0]}${st[2]!=null?` · ${Math.round(st[2]*100)}%`:''}</span><button class="iconbtn trkgo" data-w="${t.id}">לתרגל</button></div>`).join('');
+  const weakRows=weak.map(x=>`<div class="rowc"><div class="nm"><b>${GNAME[x.g]}</b><br><small>${TNAME[TOPIC_OF[x.g]]} · ${x.first} מתוך ${x.n} נכון מהפעם הראשונה</small><br><span class="trend">${String(x.r||'').split('').reverse().map(c=>c=='1'?'✓':'✗').join(' ')}</span></div><button class="iconbtn trkgo" data-g="${x.g}">לתרגל</button></div>`).join('');
+  const failRows=fl.map(f=>`<div class="rowc"><div class="nm"><b>${GNAME[f.g]}</b><br><span dir="auto">${clean(f.s)}</span><br><small dir="auto">ענה: ${clean(f.gv)||'–'} · נכון: ${clean(f.ex)||'–'}</small></div></div>`).join('');
+  view.innerHTML=`<section class="panel">
+    <h3>📈 מעקב – ${nm}, ${SUBJECT_NAME}</h3>
+    ${testLine()}
+    <div class="trk">
+      <div><small>ימי תרגול בשבוע האחרון</small><b>${w1.act} מתוך 7</b><small>שבוע קודם: ${w0.act}</small></div>
+      <div><small>שאלות בשבוע האחרון</small><b>${w1.n}</b><small>שבוע קודם: ${w0.n}</small></div>
+      <div><small>נכון מהפעם הראשונה</small><b>${p1==null?'–':p1+'%'}${arrow}</b><small>שבוע קודם: ${p0==null?'–':p0+'%'}</small></div>
+    </div>
+    <h3 style="margin-top:16px">14 הימים האחרונים</h3>
+    <p class="small" style="margin:0">גובה העמודה: כמה שאלות. צבע: ירוק = ברובן נכון מהפעם הראשונה, צהוב = חצי, אדום = מעט. היום מימין.</p>
+    <div class="strip">${strip}</div>
+    <h3 style="margin-top:16px">מה הוא עשה</h3>
+    ${recent.length?`<div>${recent.join('')}</div>`:'<p>עוד אין תרגול בימים האחרונים.</p>'}
+    <h3 style="margin-top:16px">איפה צריך חיזוק</h3>
+    <div>${topicRows}</div>
+    ${weak.length?`<h3 style="margin-top:16px">מיומנויות שקשה לו בהן</h3><p class="small" style="margin:0">הסימנים הם התשובות האחרונות, החדשה ראשונה: ✓ נכון מהפעם הראשונה, ✗ טעות.</p><div>${weakRows}</div>`:'<p>אין כרגע מיומנות שבולטת כקשה. כל הכבוד!</p>'}
+    ${ww.length?`<h3 style="margin-top:16px">מילים לחזור עליהן</h3><p>${ww.join(', ')}</p>`:''}
+    ${fl.length?`<h3 style="margin-top:16px">איפה בדיוק נתקע לאחרונה</h3><div>${failRows}</div>`:''}
+    ${ex.length?`<h3 style="margin-top:16px">מבחני דמה</h3><p>${ex.join(' · ')}</p>`:''}
+    <p class="small" style="margin-top:14px">הנתונים נשמרים במכשיר הזה בלבד. כדי לראות אותם במכשיר אחר, אפשר לשלוח את הדוח בוואטסאפ מפינת ההורים.</p>
+    <div class="actions"><button class="big sec" id="back">חזרה לפינת ההורים</button></div>
+  </section>`;
+  view.querySelector('#back').onclick=parentReal;
+  view.querySelectorAll('.trkgo').forEach(b=>b.onclick=()=>b.dataset.g?startSession('gen',b.dataset.g):startSession('world',b.dataset.w));
+}
 /* ================= PARENT ================= */
 function parent(){if(window._parentOK)return parentReal();
   const a=R(13,29),b=R(12,19);const d=document.createElement('div');d.id='leaveBox';d.className='modal';
@@ -2452,6 +2519,7 @@ function parentReal(){
   view.innerHTML=`<section class="panel">
     <h3>פינת ההורים</h3>
     <p>הנתונים נשמרים בדפדפן הזה במחשב הזה בלבד.</p>
+    <div class="actions" style="margin:6px 0 12px"><button class="big green" id="trk" data-say="מעקב: מה הוא עשה ואיפה לחזק">📈 מעקב: מה עשה ואיפה לחזק</button></div>
     <div class="tablewrap"><table><thead><tr><th>נושא</th><th>שאלות</th><th>נכון מהפעם הראשונה</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
     <p style="margin-top:12px">רצף שיא: <b>${ST.best}</b> · ימי משימה: <b>${Object.keys(ST.days).length}</b> · דפים שהועתקו: <b>${ST.copied||0}</b></p>
     <div class="report"><h3>📤 דוח התקדמות</h3><pre id="repText">${buildReport().replace(/[<>&]/g,'')}</pre>
@@ -2504,7 +2572,7 @@ function parentReal(){
   if($('#sVoice'))$('#sVoice').onchange=e=>{ST.settings.voice=e.target.value;save();speak(CFG.testSay)};
   if($('#sEnVoice'))$('#sEnVoice').onchange=e=>{ST.settings.enVoice=e.target.value;save();sayRaw('Hello! He, she, it, we, they.',null,null,null,true)};
   if($('#sEnTest'))$('#sEnTest').onclick=e=>sayRaw('Eli is a pupil. He is a good pupil.',e.currentTarget,null,null,true);
-  $('#back').onclick=home;
+  $('#back').onclick=home;$('#trk').onclick=parentTrack;
   $('#repDeep').onclick=async()=>{const u=await saveLink();const t=buildReport()+`\n\n🔍 לניתוח מפורט (קישור אישי – פותח את כל ההתקדמות):\n${u}`;ST.backupAt=today();save();if(navigator.share){try{await navigator.share({text:t});return}catch(e){}}window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank')};
   $('#repCopy').onclick=e=>{const t=buildReport();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{e.target.textContent='הועתק ✓'}).catch(()=>{const r=document.createRange();r.selectNodeContents($('#repText'));const sl=getSelection();sl.removeAllRanges();sl.addRange(r);e.target.textContent='סמנתי – לחצו Ctrl+C'})};
   view.querySelectorAll('.foc').forEach(c=>c.onchange=()=>{ST.settings.focus=[...view.querySelectorAll('.foc:checked')].map(x=>x.value);save()});

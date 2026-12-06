@@ -13,6 +13,7 @@ const TESTS=[
   ['tread.js','Reading options for accessibility'],
   ['tpwa.js','Install, offline, progress trend'],
   ['tfrac.js','Fractions test-prep unit: maths, number line, answer forms, countdown'],
+  ['ttrack.js','Parents tracking screen: daily log, weak skills, practice buttons'],
   ['tfriends.js','English unit Friends: vocabulary, grammar, reading, lessons, mock tests'],
 ];
 if(!['index.min.html','english.min.html'].every(f=>fs.existsSync(path.join(SRC,'deploy',f)))){
