@@ -40,6 +40,22 @@ ok(go.mode=='gen'&&!!go.gen,'"לתרגל" next to a skill starts practice of tha
 await p.evaluate(()=>{clearSession();parentReal()});await p.click('#trk');await p.click('#back');await p.waitForTimeout(100);
 ok(await p.evaluate(()=>/פינת ההורים/.test(document.getElementById('view').innerText)),'back returns to the parent corner');
 
+// 4b. readiness for the class test: days left, how many topics are strong, what to strengthen first
+const rd=await p.evaluate(()=>{const d=new Date();d.setDate(d.getDate()+9);CFG.testDate=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+  ST.stats={};ST.stats[TOPICS[0].id]={n:30,first:27,ok:30};ST.stats[TOPICS[1].id]={n:20,first:6,ok:20};parentTrack();return document.getElementById('view').innerText});
+ok(/מוכנות למבחן/.test(rd)&&/עוד 9 ימים למבחן/.test(rd)&&/נושאים חזקים/.test(rd)&&/כדאי להתחיל ב/.test(rd)&&/10 עד 15 דקות/.test(rd),'readiness for the test: days left, strong topics, where to start, daily dose');
+
+// 4c. the printable summary page opens, has its nine boxes and fits a phone
+const sp=await ctx.newPage();await sp.setViewportSize({width:390,height:800});await sp.goto(require('url').pathToFileURL(path.join(__dirname,'..','..','summary-fractions.html')).href);
+const sm=await sp.evaluate(()=>({h:document.querySelector('h1').innerText,boxes:document.querySelectorAll('.box').length,over:document.documentElement.scrollWidth-innerWidth,fr:document.querySelectorAll('.fr').length}));
+ok(/שברים/.test(sm.h)&&sm.boxes==9&&sm.over<=1&&sm.fr>=20,'the printable summary has 9 boxes with written fractions and fits a phone '+JSON.stringify(sm));
+
+// 4d. moving the progress to another device: an explicit button that shares a personal link and says it replaces the other device
+const xf=await p.evaluate(async()=>{window._opened=null;window.open=u=>{window._opened=u;return null};Object.defineProperty(navigator,'share',{value:undefined,configurable:true});
+  window._parentOK=true;parentReal();const note=document.getElementById('view').innerText.includes('מחליף');document.getElementById('xfer').click();await new Promise(r=>setTimeout(r,800));return {u:window._opened,note}});
+const xu=decodeURIComponent(xf.u||'');
+ok(xf.note&&/#save=/.test(xu)&&/מחליף/.test(xu),'the "move progress to another device" button builds a personal link and warns that it replaces what is there');
+
 // 5. an empty child: no crash, friendly text
 const empty=await p.evaluate(()=>{ST.daily={};ST.dlog={};ST.genStats={};ST.flog=[];ST.stats={};parentTrack();return document.getElementById('view').innerText});
 ok(/עוד אין תרגול/.test(empty)&&/כל הכבוד/.test(empty),'a new child sees a friendly empty state');

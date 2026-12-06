@@ -1,14 +1,20 @@
 <title>מסע הלמידה</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#7cc4ff"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Secular+One&family=Varela+Round&display=swap">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../fonts/secularone-hebrew.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../fonts/varelaround-hebrew.woff2">
+<style>
+@font-face{font-family:'Secular One';font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/secularone-hebrew.woff2) format('woff2');unicode-range:U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F}
+@font-face{font-family:'Secular One';font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/secularone-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Varela Round';font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/varelaround-hebrew.woff2) format('woff2');unicode-range:U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F}
+@font-face{font-family:'Varela Round';font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/varelaround-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+</style>
 <style>
 /* Layout: one centered play column on a graph-paper desk; question card + notebook page stacked */
 :root{
   --paper:#eaf1f8; --grid:#d3e0ee; --card:#ffffff; --ink:#1b2a4a; --muted:#5b6b8a;
   --accent:#ff7a1a; --accent-dk:#d95f00; --sun:#ffd84d; --fill:#ffad42;
-  --good:#138a5c; --good-bg:#daf4e8; --bad:#c9353d; --bad-bg:#fde4e5;
+  --good:#0f7a52; --good-bg:#daf4e8; --bad:#c9353d; --bad-bg:#fde4e5;
   --line:#c5d4e6; --hl:#fff0a3; --note:#fffdf4; --note-line:#bcd3ea; --margin:#f2a3a3;
   --f-display:'Secular One','Varela Round',Arial,sans-serif;
   --f-body:'Varela Round',Arial,sans-serif;
@@ -510,6 +516,12 @@ html[data-look] :is(.rrow,.keyw div,.nvx){border:0;box-shadow:inset 0 0 0 2px va
 html[data-look] .gobtn{border:0;border-radius:calc(var(--r-card) - 4px);box-shadow:0 7px 0 var(--accent-dk)}
 html[data-look] .gobtn:hover{transform:translateY(-1px)}
 html[data-look] .tabb{border:0;box-shadow:0 4px 0 var(--edge);border-radius:var(--r-btn)}
+/* comfortable touch targets: at least 44px for every control a child or parent taps */
+#homeBtn,#muteBtn,.iconbtn,.tabb,.big,.namebox button,.namebox input{min-height:44px}
+#homeBtn,#muteBtn,.iconbtn{min-width:44px;display:inline-flex;align-items:center;justify-content:center}
+.check label,.set{min-height:44px}.check input[type=checkbox],.set input[type=checkbox]{width:22px;height:22px;flex:none}
+footer a,.foot a{display:inline-block;padding:14px 10px}
+.gobtn .gs{opacity:1}
 html[data-look] .tabb.on{box-shadow:0 4px 0 #d9a21f}
 html[data-look] .shopband{border:0;border-radius:calc(var(--r-card) - 6px);box-shadow:0 5px 0 var(--edge)}
 html[data-look] #fbBtn{border:0;box-shadow:0 3px 0 var(--edge)}
@@ -2482,12 +2494,19 @@ function parentTrack(){
   const ex=Object.entries(EXS()).map(([id,e])=>`מבחן ${clean(id)}: ${e.best} מתוך ${e.n}`);
   const ww=Object.entries((ST.weak||{})[SUBJECT]||{}).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([k])=>clean(k));
   const nm=clean(kid())||'הילד';
+  /* readiness for the class test: how many topics are strong, what to strengthen first, and a daily dose */
+  const ready=(()=>{const m=String(CFG.testDate||'').match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);if(!m)return '';const now=new Date();now.setHours(0,0,0,0);const dl=Math.round((new Date(+m[1],m[2]-1,+m[3])-now)/864e5);if(dl<0)return '';
+    const strong=tr.filter(x=>x.st[1]=='good'),todo=tr.filter(x=>x.st[1]!='good').sort((a,b)=>(a.st[2]==null?-1:a.st[2])-(b.st[2]==null?-1:b.st[2])).slice(0,3);
+    const first=todo.length?`כדאי להתחיל ב: <b>${todo.map(x=>x.t.name).join(', ')}</b>.`:'כל הנושאים חזקים. כדאי לעשות מבחן דמה ולחזור על מה שנשכח.';
+    const when=dl==0?'המבחן היום':dl==1?'המבחן מחר':`עוד ${dl} ימים למבחן`;
+    return `<div class="plan" style="margin:8px 0"><b>🎯 מוכנות למבחן:</b> ${when}. ${strong.length} מתוך ${tr.length} נושאים חזקים (80% נכון מהפעם הראשונה ומעלה). ${first}${dl>1&&todo.length?` מומלץ 10 עד 15 דקות ביום.`:''}</div>`})();
   const topicRows=tr.map(({t,s,st})=>`<div class="rowc"><div class="nm"><b>${t.name}</b><br><small>${s.n} שאלות</small></div><span class="chip2 ${st[1]}">${st[0]}${st[2]!=null?` · ${Math.round(st[2]*100)}%`:''}</span><button class="iconbtn trkgo" data-w="${t.id}">לתרגל</button></div>`).join('');
   const weakRows=weak.map(x=>`<div class="rowc"><div class="nm"><b>${GNAME[x.g]}</b><br><small>${TNAME[TOPIC_OF[x.g]]} · ${x.first} מתוך ${x.n} נכון מהפעם הראשונה</small><br><span class="trend">${String(x.r||'').split('').reverse().map(c=>c=='1'?'✓':'✗').join(' ')}</span></div><button class="iconbtn trkgo" data-g="${x.g}">לתרגל</button></div>`).join('');
   const failRows=fl.map(f=>`<div class="rowc"><div class="nm"><b>${GNAME[f.g]}</b><br><span dir="auto">${clean(f.s)}</span><br><small dir="auto">ענה: ${clean(f.gv)||'–'} · נכון: ${clean(f.ex)||'–'}</small></div></div>`).join('');
   view.innerHTML=`<section class="panel">
     <h3>📈 מעקב – ${nm}, ${SUBJECT_NAME}</h3>
     ${testLine()}
+    ${ready}
     <div class="trk">
       <div><small>ימי תרגול בשבוע האחרון</small><b>${w1.act} מתוך 7</b><small>שבוע קודם: ${w0.act}</small></div>
       <div><small>שאלות בשבוע האחרון</small><b>${w1.n}</b><small>שבוע קודם: ${w0.n}</small></div>
@@ -2526,7 +2545,9 @@ function parentReal(){
   view.innerHTML=`<section class="panel">
     <h3>פינת ההורים</h3>
     <p>הנתונים נשמרים בדפדפן הזה במחשב הזה בלבד.</p>
-    <div class="actions" style="margin:6px 0 12px"><button class="big green" id="trk" data-say="מעקב: מה הוא עשה ואיפה לחזק">📈 מעקב: מה עשה ואיפה לחזק</button></div>
+    ${SUBJECT=='fractions'?'<p style="margin:0 0 8px">📄 <a href="../summary-fractions.html" target="_blank" rel="noopener" style="display:inline-block;padding:12px 4px">דף סיכום להדפסה לפני המבחן</a></p>':''}
+    <div class="actions" style="margin:6px 0 12px"><button class="big green" id="trk" data-say="מעקב: מה הוא עשה ואיפה לחזק">📈 מעקב: מה עשה ואיפה לחזק</button><button class="big sec" id="xfer" data-say="להעביר התקדמות למכשיר אחר">📲 להעביר התקדמות למכשיר אחר</button></div>
+    <p class="small" style="margin:0 0 10px">ההתקדמות נשמרת בכל מכשיר בנפרד. כדי להמשיך במכשיר אחר, שולחים לעצמכם קישור ופותחים אותו שם. הוא <b>מחליף</b> את ההתקדמות שיש במכשיר ההוא.</p>
     <div class="tablewrap"><table><thead><tr><th>נושא</th><th>שאלות</th><th>נכון מהפעם הראשונה</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
     <p style="margin-top:12px">רצף שיא: <b>${ST.best}</b> · ימי משימה: <b>${Object.keys(ST.days).length}</b> · דפים שהועתקו: <b>${ST.copied||0}</b></p>
     <div class="report"><h3>📤 דוח התקדמות</h3><pre id="repText">${buildReport().replace(/[<>&]/g,'')}</pre>
@@ -2580,6 +2601,7 @@ function parentReal(){
   if($('#sEnVoice'))$('#sEnVoice').onchange=e=>{ST.settings.enVoice=e.target.value;save();sayRaw('Hello! He, she, it, we, they.',null,null,null,true)};
   if($('#sEnTest'))$('#sEnTest').onclick=e=>sayRaw('Eli is a pupil. He is a good pupil.',e.currentTarget,null,null,true);
   $('#back').onclick=home;$('#trk').onclick=parentTrack;
+  $('#xfer').onclick=async()=>{const u=await saveLink();const t=`🔁 קישור להעברת ההתקדמות ב"מסע הלמידה" (${SUBJECT_NAME}).\nפותחים אותו במכשיר השני, וההתקדמות עוברת לשם. שימו לב: זה מחליף את מה שנשמר במכשיר ההוא.\n${u}`;ST.backupAt=today();save();if(navigator.share){try{await navigator.share({text:t});return}catch(e){}}window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank')};
   $('#repDeep').onclick=async()=>{const u=await saveLink();const t=buildReport()+`\n\n🔍 לניתוח מפורט (קישור אישי – פותח את כל ההתקדמות):\n${u}`;ST.backupAt=today();save();if(navigator.share){try{await navigator.share({text:t});return}catch(e){}}window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank')};
   $('#repCopy').onclick=e=>{const t=buildReport();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{e.target.textContent='הועתק ✓'}).catch(()=>{const r=document.createRange();r.selectNodeContents($('#repText'));const sl=getSelection();sl.removeAllRanges();sl.addRange(r);e.target.textContent='סמנתי – לחצו Ctrl+C'})};
   view.querySelectorAll('.foc').forEach(c=>c.onchange=()=>{ST.settings.focus=[...view.querySelectorAll('.foc:checked')].map(x=>x.value);save()});

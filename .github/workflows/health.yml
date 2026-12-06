@@ -1,0 +1,49 @@
+# Daily health check of the LIVE game: the pages open, the progress/voice server answers, the voice is configured.
+# It only reads public pages (no child data, nothing is written). A failing run emails the repository owner.
+name: Health check
+
+on:
+  schedule:
+    - cron: '17 5 * * *'     # every morning, 05:17 UTC
+  workflow_dispatch:         # run it by hand from the Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The pages open and contain the game
+        run: |
+          base=https://tdavidyan85.github.io/masa-halemida
+          for p in "" fractions/ friends/ math/ english/ about.html summary-fractions.html; do
+            code=$(curl -s -o /tmp/p.html -w '%{http_code}' "$base/$p")
+            echo "$p -> $code, $(wc -c </tmp/p.html) bytes"
+            [ "$code" = 200 ] || { echo "::error::$p answered $code"; exit 1; }
+            [ "$(wc -c </tmp/p.html)" -gt 3000 ] || { echo "::error::$p is almost empty"; exit 1; }
+          done
+          for p in fractions/ friends/ math/ english/; do
+            curl -s "$base/$p" | grep -q "function startSession" || { echo "::error::$p has no game code"; exit 1; }
+          done
+          echo "no request to Google in the front page:"; ! curl -s "$base/" | grep -q "fonts.googleapis"
+      - name: The fonts are served from the site
+        run: |
+          for f in secularone-hebrew varelaround-hebrew; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://tdavidyan85.github.io/masa-halemida/fonts/$f.woff2")
+            echo "$f -> $code"; [ "$code" = 200 ] || { echo "::error::font $f answered $code"; exit 1; }
+          done
+      - name: The voice server answers and is configured
+        run: |
+          out=$(curl -s "https://gwfacvvmlrkmfkstqpkb.supabase.co/functions/v1/tts?status=1")
+          echo "$out"
+          echo "$out" | grep -q '"configured":true' || { echo "::error::the cloud voice is not configured or the server is down"; exit 1; }
+      - name: The feedback and counting tables are reachable
+        run: |
+          for t in feedback usage_events; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -H "apikey: sb_publishable_pE2yjU4oPLbd030q5Mn4Jw_RLZrWYAY" "https://gwfacvvmlrkmfkstqpkb.supabase.co/rest/v1/$t?select=id&limit=0")
+            echo "$t -> $code"
+            # 200 = readable, 401/403 = protected on purpose (inserts only). 5xx or 404 means the server or the table is gone.
+            case "$code" in 200|401|403|206) ;; *) echo "::error::$t answered $code"; exit 1;; esac
+          done
