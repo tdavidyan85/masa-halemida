@@ -27,6 +27,12 @@ if(mode=='cloud'){
   check(asked.some(x=>x=='en:jenny:He is a pupil.'),'cloud: the English part goes to the English cloud voice');
   check(asked.length>0&&asked.filter(x=>x!='en:jenny:He is a pupil.').every(x=>x.startsWith('he:hila:')),'cloud: the Hebrew parts go to the Hebrew cloud voice');
   check(said.length==0,'cloud: the device voice is not used');
+  // names never go to the server: greetings are sent without them, other sentences with them are read by the device
+  asked.length=0;await p.evaluate(()=>{ST.settings.owlName='בובו';_said.length=0;sayRaw('היי לביא! לביא, עבדת קשה. כל הכבוד לביא! נכון מאוד, לביא! הספר של לביא כאן. שלום! אני בובו.',null,null,null,true)});await p.waitForTimeout(9000);
+  const sentText=asked.map(x=>x.split(':').slice(2).join(':')),local=await p.evaluate(()=>_said.join(' | '));console.log(' sent',sentText,'device',local);
+  check(sentText.length>=4&&!sentText.some(x=>/לביא|בובו/.test(x)),'cloud: the child name and the owl name are never sent');
+  check(/הספר של לביא כאן/.test(local)&&/אני בובו/.test(local),'cloud: a sentence that needs the name is read by the device voice');
+  check(sentText.some(x=>/עבדת קשה/.test(x))&&sentText.some(x=>/כל הכבוד/.test(x)),'cloud: greetings and praise still use the cloud voice');
 }else if(mode=='down'){
   check(asked.length>0,'down: the cloud is tried first');
   check(off===true,'down: after a server error the cloud voice is turned off');

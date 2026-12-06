@@ -739,6 +739,13 @@ const TTS={url:'https://gwfacvvmlrkmfkstqpkb.supabase.co/functions/v1/tts',ready
 function ttsOn(){return TTS.ready&&!TTS.off&&ST.settings.cloud!=='device'}
 function ttsUrl(g,rate){const en=g.lang=='en',v=en?'jenny':(ST.settings.cloud=='avri'?'avri':'hila');
   return TTS.url+'?l='+(en?'en':'he')+'&v='+v+'&r='+(Math.round((rate||0.8)*20)/20)+(window.TTS_NS?'&n='+window.TTS_NS:'')+'&t='+encodeURIComponent(g.text.replace(/\s+/g,' ').trim().slice(0,400))}
+/* The names the child typed (their own, the owl's) never leave the device. Greetings and praise are sent without the name;
+   a sentence that still contains one is read by the device voice instead. Returns the piece to send, or null. */
+function cloudSeg(g){let t=g.text;const names=[ST.settings.kidName,ST.settings.owlName].map(n=>speechText(String(n||'').replace(/[<>&"]/g,''))).filter(Boolean);
+  for(const n of names){const e=n.replace(/[.*+?^$${}()|[\]\\]/g,'\\$&'),W='(?<![\\p{L}])',E='(?![\\p{L}])';
+    t=t.replace(new RegExp('(היי|שלום|הכבוד)\\s+'+e+'(?=\\s*(?:[!,.?]|$))','gu'),'$1').replace(new RegExp('^\\s*'+e+'\\s*,\\s*','u'),'').replace(new RegExp('\\s*,\\s*'+e+'(?=\\s*(?:[!.?]|$))','gu'),'');
+    if(new RegExp(W+'[ובלהמש]{0,2}'+e+E,'u').test(t))return null}
+  return /[\p{L}\p{N}]/u.test(t)?{...g,text:t}:null}
 function ttsGet(g,rate){const u=ttsUrl(g,rate);if(TTS.cache.has(u))return TTS.cache.get(u);
   const p=fetch(u).then(r=>{if(!r.ok){if([403,429,503].includes(r.status))TTS.off=true;throw new Error('tts '+r.status)}return r.blob()}).then(b=>URL.createObjectURL(b));
   p.then(()=>{TTS.fail=0},()=>{TTS.cache.delete(u);if(++TTS.fail>=3)TTS.off=true});TTS.cache.set(u,p);if(TTS.cache.size>300){const k=TTS.cache.keys().next().value;TTS.cache.delete(k)}return p}
@@ -826,10 +833,11 @@ function sayRaw(text,btn,map,rate,force){
     const done=()=>{if(id!==sayId)return;window._reading=false;if(btn)btn.classList.remove('on');clearHl()};
     const lite=ci=>{if(!map)return;let tk=null;for(const [o,t] of map){if(o<=ci)tk=t;else break}clearHl();if(tk)tk.el.classList.add('now')};
     const after=g=>{if(id!==sayId)return;if(k>=segs.length)return done();g.gap?setTimeout(next,g.gap):next()};
-    const R=rate||ST.settings.rate||0.7,cloud=ttsOn();if(cloud)segs.forEach(g=>ttsGet(g,R).catch(()=>{}));
+    const R=rate||ST.settings.rate||0.7,cloud=ttsOn();if(cloud)segs.forEach(g=>{const c=cloudSeg(g);if(c)ttsGet(c,R).catch(()=>{})});
     try{TTS.el&&TTS.el.pause()}catch(e){}
     const next=()=>{if(id!==sayId)return;if(k>=segs.length)return done();const g=segs[k++];
-      if(cloud&&ttsOn()){ttsGet(g,R).then(src=>{if(id!==sayId)return;const el=TTS.el||(TTS.el=new Audio());el.onended=el.onerror=el.ontimeupdate=null;el.src=src;
+      const sent=cloud&&ttsOn()?cloudSeg(g):null;
+      if(sent){ttsGet(sent,R).then(src=>{if(id!==sayId)return;const el=TTS.el||(TTS.el=new Audio());el.onended=el.onerror=el.ontimeupdate=null;el.src=src;
           if(map){if(map.length==1)map[0][1].el.classList.add('now');else{lite(g.start);el.ontimeupdate=()=>{if(id===sayId&&el.duration)lite(g.start+Math.floor(g.text.length*el.currentTime/el.duration))}}}
           el.onended=()=>after(g);el.onerror=()=>device(g);el.play().catch(()=>device(g))}).catch(()=>{if(id===sayId)device(g)});return}
       device(g)};
